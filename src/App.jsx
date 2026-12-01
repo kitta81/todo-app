@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [input, setInput] = useState('');
+  const inputRef = useRef(null);
 
   const addTask = (e) => {
     e.preventDefault();
@@ -10,6 +11,7 @@ export default function App() {
     if (!text) return;
     setTasks((prev) => [...prev, { id: crypto.randomUUID(), text, done: false }]);
     setInput('');
+    inputRef.current?.focus();
   };
 
   const toggleTask = (id) => {
@@ -27,6 +29,7 @@ export default function App() {
       <h1>TODO</h1>
       <form onSubmit={addTask}>
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -35,7 +38,7 @@ export default function App() {
         />
         <button type="submit">追加</button>
       </form>
-      <p className="remaining">残り {remaining} 件</p>
+      <p className="remaining" role="status">残り {remaining} 件</p>
       <ul>
         {tasks.map((task) => (
           <li key={task.id} className={task.done ? 'done' : ''}>
