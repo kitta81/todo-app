@@ -10,3 +10,6 @@ body { font-family: sans-serif; }
 .app li span { flex: 1; }
 .app .del { color: #c00; background: none; border: none; }
 .app .remaining { color: #555; }
+.app .filters { display: flex; gap: .5rem; margin: .5rem 0; }
+.app .filters button { padding: .3rem .8rem; }
+.app .filters button.active { font-weight: bold; text-decoration: underline; }
