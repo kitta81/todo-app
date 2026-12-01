@@ -7,8 +7,17 @@ export interface Task {
   done: boolean;
 }
 
+export type Filter = 'all' | 'active' | 'done';
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'すべて' },
+  { key: 'active', label: '未完了' },
+  { key: 'done', label: '完了済み' },
+];
+
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [filter, setFilter] = useState<Filter>('all');
   const [input, setInput] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -29,7 +38,16 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const clearCompleted = () => {
+    setTasks((prev) => prev.filter((t) => !t.done));
+  };
+
   const remaining = tasks.filter((t) => !t.done).length;
+  const visibleTasks = tasks.filter((t) => {
+    if (filter === 'active') return !t.done;
+    if (filter === 'done') return t.done;
+    return true;
+  });
 
   return (
     <main className="app">
@@ -46,8 +64,24 @@ export default function App() {
         <button type="submit">追加</button>
       </form>
       <p className="remaining" role="status">残り {remaining} 件</p>
+      <div className="filters" role="group" aria-label="フィルタ">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            aria-pressed={filter === f.key}
+            className={filter === f.key ? 'active' : ''}
+            onClick={() => setFilter(f.key)}
+          >
+            {f.label}
+          </button>
+        ))}
+        <button type="button" onClick={clearCompleted}>
+          完了を消す
+        </button>
+      </div>
       <ul>
-        {tasks.map((task) => (
+        {visibleTasks.map((task) => (
           <li key={task.id} className={task.done ? 'done' : ''}>
             <input
               type="checkbox"

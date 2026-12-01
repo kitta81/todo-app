@@ -49,3 +49,40 @@ describe('フォーカス', () => {
     expect(input).toHaveFocus();
   });
 });
+
+describe('フィルタと一括削除', () => {
+  const addTwo = async (user: ReturnType<typeof userEvent.setup>) => {
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, 'タスクA');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, 'タスクB');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('タスクA を完了にする'));
+  };
+
+  it('未完了フィルタでは完了タスクが隠れる', async () => {
+    const user = userEvent.setup();
+    await addTwo(user);
+    await user.click(screen.getByRole('button', { name: '未完了' }));
+    expect(screen.queryByText('タスクA')).not.toBeInTheDocument();
+    expect(screen.getByText('タスクB')).toBeInTheDocument();
+  });
+
+  it('完了済みフィルタでは未完了タスクが隠れる', async () => {
+    const user = userEvent.setup();
+    await addTwo(user);
+    await user.click(screen.getByRole('button', { name: '完了済み' }));
+    expect(screen.getByText('タスクA')).toBeInTheDocument();
+    expect(screen.queryByText('タスクB')).not.toBeInTheDocument();
+  });
+
+  it('完了を消すと完了タスクだけが消える', async () => {
+    const user = userEvent.setup();
+    await addTwo(user);
+    await user.click(screen.getByRole('button', { name: '完了を消す' }));
+    expect(screen.queryByText('タスクA')).not.toBeInTheDocument();
+    expect(screen.getByText('タスクB')).toBeInTheDocument();
+    expect(screen.getByText('残り 1 件')).toBeInTheDocument();
+  });
+});
