@@ -64,7 +64,9 @@ export default function App() {
         />
         <button type="submit">追加</button>
       </form>
-      <p className="remaining" role="status">残り {remaining} 件</p>
+      <p className="remaining" role="status">
+        残り {remaining} 件
+      </p>
       <div className="filters" role="group" aria-label="フィルタ">
         {FILTERS.map((f) => (
           <button
@@ -91,7 +93,12 @@ export default function App() {
               aria-label={`${task.text} を完了にする`}
             />
             <span>{task.text}</span>
-            <button type="button" className="del" onClick={() => deleteTask(task.id)} aria-label={`${task.text} を削除`}>
+            <button
+              type="button"
+              className="del"
+              onClick={() => deleteTask(task.id)}
+              aria-label={`${task.text} を削除`}
+            >
               ×
             </button>
           </li>
