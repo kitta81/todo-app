@@ -1,11 +1,18 @@
 import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+
+export interface Task {
+  id: string;
+  text: string;
+  done: boolean;
+}
 
 export default function App() {
-  const [tasks, setTasks] = useState([]);
-  const [input, setInput] = useState('');
-  const inputRef = useRef(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [input, setInput] = useState<string>('');
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const addTask = (e) => {
+  const addTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const text = input.trim();
     if (!text) return;
@@ -14,11 +21,11 @@ export default function App() {
     inputRef.current?.focus();
   };
 
-  const toggleTask = (id) => {
+  const toggleTask = (id: string) => {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   };
 
-  const deleteTask = (id) => {
+  const deleteTask = (id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
