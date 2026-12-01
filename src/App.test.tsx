@@ -86,3 +86,17 @@ describe('フィルタと一括削除', () => {
     expect(screen.getByText('残り 1 件')).toBeInTheDocument();
   });
 });
+
+describe('完了を消すボタンの有効・無効', () => {
+  it('完了タスクがないときは無効、あると有効になる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const clearButton = screen.getByRole('button', { name: '完了を消す' });
+    expect(clearButton).toBeDisabled();
+    await user.type(screen.getByLabelText('やること'), '片付け');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(clearButton).toBeDisabled();
+    await user.click(screen.getByLabelText('片付け を完了にする'));
+    expect(clearButton).toBeEnabled();
+  });
+});

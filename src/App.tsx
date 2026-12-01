@@ -43,6 +43,7 @@ export default function App() {
   };
 
   const remaining = tasks.filter((t) => !t.done).length;
+  const completedCount = tasks.length - remaining;
   const visibleTasks = tasks.filter((t) => {
     if (filter === 'active') return !t.done;
     if (filter === 'done') return t.done;
@@ -76,7 +77,7 @@ export default function App() {
             {f.label}
           </button>
         ))}
-        <button type="button" onClick={clearCompleted}>
+        <button type="button" onClick={clearCompleted} disabled={completedCount === 0}>
           完了を消す
         </button>
       </div>
