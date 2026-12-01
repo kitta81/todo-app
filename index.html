@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TODOアプリ</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; }
+  form { display: flex; gap: .5rem; }
+  input[type="text"] { flex: 1; padding: .5rem; font-size: 1rem; }
+  button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+  li.done span { text-decoration: line-through; color: #888; }
+  li span { flex: 1; }
+  .del { color: #c00; background: none; border: none; font-size: 1rem; }
+</style>
+</head>
+<body>
+<h1>TODO</h1>
+<form id="add-form">
+  <input type="text" id="new-task" placeholder="やることを入力" autocomplete="off">
+  <button type="submit">追加</button>
+</form>
+<ul id="task-list"></ul>
+<script>
+  const form = document.getElementById('add-form');
+  const input = document.getElementById('new-task');
+  const list = document.getElementById('task-list');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const li = document.createElement('li');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.addEventListener('change', () => li.classList.toggle('done', checkbox.checked));
+    const span = document.createElement('span');
+    span.textContent = text;
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.className = 'del';
+    del.addEventListener('click', () => li.remove());
+    li.append(checkbox, span, del);
+    list.appendChild(li);
+    input.value = '';
+    input.focus();
+  });
+</script>
+</body>
+</html>
