@@ -1,0 +1,12 @@
+body { font-family: sans-serif; }
+.app { max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
+.app h1 { font-size: 1.4rem; }
+.app form { display: flex; gap: .5rem; }
+.app input[type="text"] { flex: 1; padding: .5rem; font-size: 1rem; }
+.app button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+.app ul { list-style: none; padding: 0; }
+.app li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+.app li.done span { text-decoration: line-through; color: #888; }
+.app li span { flex: 1; }
+.app .del { color: #c00; background: none; border: none; }
+.app .remaining { color: #555; }
