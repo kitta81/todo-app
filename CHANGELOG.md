@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.3.0...todo-app-v0.4.0) (2026-12-02)
+
+
+### 新機能
+
+* ファーストビューのコントロールを整理して画面をスッキリさせる ([3297583](https://github.com/kitta81/todo-app/commit/32975831e53d12ee572e31107d9e5bdd78d62df5))
+* ファーストビューのコントロールを整理して画面をスッキリさせる ([9921d19](https://github.com/kitta81/todo-app/commit/9921d19ff17a11423ee419e8444739e197b716f7))
+
+
+### 修正
+
+* 並び順ボタンのaria-labelに現在の並び順を含める ([d8ceb24](https://github.com/kitta81/todo-app/commit/d8ceb24fb3a2dbdf2300185c2d4108c889603e10))
+
 ## [0.3.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.2.1...todo-app-v0.3.0) (2026-12-02)
 
 
