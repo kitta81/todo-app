@@ -174,6 +174,59 @@ export function parseTags(input: string): string[] {
   ];
 }
 
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+export interface TaskStats {
+  total: number;
+  done: number;
+  active: number;
+  completionRate: number;
+  overdue: number;
+  dueToday: number;
+  dueTomorrow: number;
+  byPriority: Record<Priority, number>;
+  noPriority: number;
+  byTag: TagCount[];
+}
+
+// 統計表示用の集計。優先度とタグは未完了タスクのみを対象にする
+export function computeTaskStats(tasks: Task[], today: string, tomorrow: string): TaskStats {
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.done).length;
+  const activeTasks = tasks.filter((t) => !t.done);
+  const byPriority: Record<Priority, number> = { high: 0, medium: 0, low: 0 };
+  let noPriority = 0;
+  let overdue = 0;
+  let dueToday = 0;
+  let dueTomorrow = 0;
+  const tagCounts = new Map<string, number>();
+  for (const t of activeTasks) {
+    if (t.priority) byPriority[t.priority] += 1;
+    else noPriority += 1;
+    if (t.due !== undefined && t.due < today) overdue += 1;
+    if (t.due === today) dueToday += 1;
+    if (t.due === tomorrow) dueTomorrow += 1;
+    for (const tag of t.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+  return {
+    total,
+    done,
+    active: activeTasks.length,
+    completionRate: total === 0 ? 0 : Math.round((done / total) * 100),
+    overdue,
+    dueToday,
+    dueTomorrow,
+    byPriority,
+    noPriority,
+    byTag: [...tagCounts.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1)),
+  };
+}
+
 export function saveTasks(tasks: Task[]): void {
   const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -197,6 +250,7 @@ export default function App() {
   const [tagsInput, setTagsInput] = useState<string>('');
   const [repeat, setRepeat] = useState<Repeat | ''>('');
   const [tagFilter, setTagFilter] = useState<string>('');
+  const [showStats, setShowStats] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -440,6 +494,8 @@ export default function App() {
   const dueTodayCount = tasks.filter(isDueToday).length;
   const dueTomorrowCount = tasks.filter(isDueTomorrow).length;
   const completedCount = tasks.length - remaining;
+  // 統計はパネル表示中のみ計算する
+  const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
   const visibleTasks = tasks
     .filter((t) => {
       if (filter === 'active') return !t.done;
@@ -576,6 +632,15 @@ export default function App() {
           <Button size="sm" variant="default" component="label" htmlFor="import-file">
             インポート
           </Button>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() => setShowStats((prev) => !prev)}
+            aria-label="統計を表示"
+            aria-expanded={showStats}
+          >
+            統計
+          </Button>
           <input
             id="import-file"
             type="file"
@@ -592,6 +657,33 @@ export default function App() {
           <Text c="red" size="sm" role="alert" mt="xs">
             {importError}
           </Text>
+        )}
+        {showStats && stats && (
+          <Paper withBorder p="sm" radius="md" mt="sm" role="region" aria-label="統計情報">
+            <Stack gap={4}>
+              <Text size="sm">
+                合計 {stats.total} 件（完了 {stats.done} 件 ・ 未完了 {stats.active} 件）
+              </Text>
+              <Text size="sm">完了率 {stats.completionRate}%</Text>
+              <Text size="sm">
+                期限切れ {stats.overdue} 件 ・ 今日が期限 {stats.dueToday} 件 ・ 明日が期限{' '}
+                {stats.dueTomorrow} 件
+              </Text>
+              <Text size="sm">
+                未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件
+                ・ 低 {stats.byPriority.low} 件 ・ なし {stats.noPriority} 件
+              </Text>
+              {stats.byTag.length > 0 && (
+                <Group gap="xs">
+                  {stats.byTag.map(({ tag, count }) => (
+                    <Badge key={tag} color="gray" variant="outline">
+                      #{tag} {count} 件
+                    </Badge>
+                  ))}
+                </Group>
+              )}
+            </Stack>
+          </Paper>
         )}
         {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0) && (
           <Group gap="xs" mt="xs">
