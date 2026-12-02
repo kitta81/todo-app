@@ -559,3 +559,33 @@ describe('削除の取り消しの無効化（レビュー指摘への対応）'
     expect(screen.getByText('新しいタスク')).toBeInTheDocument();
   });
 });
+
+describe('エクスポートとインポート', () => {
+  it('シリアライズとパースが往復する', async () => {
+    const { serializeTasks, parseTasksJson } = await import('./App');
+    const tasks = [{ id: 'a', text: '往復タスク', done: false }];
+    expect(parseTasksJson(serializeTasks(tasks))).toEqual(tasks);
+    expect(parseTasksJson('{invalid')).toBeNull();
+    expect(parseTasksJson('{"version": 99, "tasks": []}')).toBeNull();
+  });
+
+  it('ファイルをインポートするとタスクが置き換わる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const file = new File(
+      [JSON.stringify({ version: 1, tasks: [{ id: 'x', text: '取り込んだタスク', done: false }] })],
+      'tasks.json',
+      { type: 'application/json' },
+    );
+    await user.upload(screen.getByLabelText('インポート'), file);
+    expect(await screen.findByText('取り込んだタスク')).toBeInTheDocument();
+  });
+
+  it('形式の違うファイルはエラーになる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const file = new File(['{"foo": 1}'], 'bad.json', { type: 'application/json' });
+    await user.upload(screen.getByLabelText('インポート'), file);
+    expect(await screen.findByText('ファイルの形式が正しくありません')).toBeInTheDocument();
+  });
+});
