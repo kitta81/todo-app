@@ -220,6 +220,20 @@ export default function App() {
   const isOverdue = (task: Task): boolean =>
     task.due !== undefined && !task.done && task.due < todayString();
 
+  const isDueToday = (task: Task): boolean =>
+    task.due !== undefined && !task.done && task.due === todayString();
+
+  const tomorrowString = (): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${month}-${day}`;
+  };
+
+  const isDueTomorrow = (task: Task): boolean =>
+    task.due !== undefined && !task.done && task.due === tomorrowString();
+
   const moveTask = (id: string, direction: -1 | 1) => {
     setTasks((prev) => {
       const visibleIds = prev
@@ -246,6 +260,9 @@ export default function App() {
   };
 
   const remaining = tasks.filter((t) => !t.done).length;
+  const overdueCount = tasks.filter(isOverdue).length;
+  const dueTodayCount = tasks.filter(isDueToday).length;
+  const dueTomorrowCount = tasks.filter(isDueTomorrow).length;
   const completedCount = tasks.length - remaining;
   const visibleTasks = tasks
     .filter((t) => {
@@ -314,6 +331,25 @@ export default function App() {
         <Text role="status" mt="md">
           残り {remaining} 件
         </Text>
+        {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0) && (
+          <Group gap="xs" mt="xs">
+            {overdueCount > 0 && (
+              <Badge color="red" variant="filled">
+                期限切れ {overdueCount} 件
+              </Badge>
+            )}
+            {dueTodayCount > 0 && (
+              <Badge color="orange" variant="filled">
+                今日が期限 {dueTodayCount} 件
+              </Badge>
+            )}
+            {dueTomorrowCount > 0 && (
+              <Badge color="yellow" variant="filled">
+                明日が期限 {dueTomorrowCount} 件
+              </Badge>
+            )}
+          </Group>
+        )}
         <Group role="group" aria-label="フィルタ" mt="sm" mb="md" gap="xs">
           {FILTERS.map((f) => (
             <Button
@@ -421,9 +457,12 @@ export default function App() {
                       {task.text}
                     </Text>
                     {task.due && (
-                      <Text size="sm" c={isOverdue(task) ? 'red' : 'dimmed'}>
+                      <Text
+                        size="sm"
+                        c={isOverdue(task) ? 'red' : isDueToday(task) ? 'orange' : 'dimmed'}
+                      >
                         期限：{task.due}
-                        {isOverdue(task) ? '（期限切れ）' : ''}
+                        {isOverdue(task) ? '（期限切れ）' : isDueToday(task) ? '（今日）' : ''}
                       </Text>
                     )}
                     {task.priority && (

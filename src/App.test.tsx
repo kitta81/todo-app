@@ -489,3 +489,28 @@ describe('検索中の並び替え（レビュー指摘への対応）', () => {
     expect(items[1]).toContain('対象A');
   });
 });
+
+describe('期限リマインダー', () => {
+  const dateString = (offsetDays: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${month}-${day}`;
+  };
+
+  it('期限切れと今日が期限の件数がサマリーに表示される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '昨日期限のタスク');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: dateString(-1) } });
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '今日期限のタスク');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: dateString(0) } });
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('期限切れ 1 件')).toBeInTheDocument();
+    expect(screen.getByText('今日が期限 1 件')).toBeInTheDocument();
+    expect(screen.getByText(/（今日）/)).toBeInTheDocument();
+  });
+});
