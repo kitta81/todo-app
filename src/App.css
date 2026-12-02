@@ -1,15 +1,81 @@
-body { font-family: sans-serif; }
-.app { max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
-.app h1 { font-size: 1.4rem; }
-.app form { display: flex; gap: .5rem; }
-.app input[type="text"] { flex: 1; padding: .5rem; font-size: 1rem; }
-.app button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
-.app ul { list-style: none; padding: 0; }
-.app li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #ddd; }
-.app li.done span { text-decoration: line-through; color: #888; }
-.app li span { flex: 1; }
-.app .del { color: #c00; background: none; border: none; }
-.app .remaining { color: #555; }
-.app .filters { display: flex; gap: .5rem; margin: .5rem 0; }
-.app .filters button { padding: .3rem .8rem; }
-.app .filters button.active { font-weight: bold; text-decoration: underline; }
+body {
+  font-family: sans-serif;
+}
+.app {
+  max-width: 480px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.app h1 {
+  font-size: 1.4rem;
+}
+.app form {
+  display: flex;
+  gap: 0.5rem;
+}
+.app input[type='text'] {
+  flex: 1;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+.app button {
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.app ul {
+  list-style: none;
+  padding: 0;
+}
+.app li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #ddd;
+}
+.app li.done span {
+  text-decoration: line-through;
+  color: #888;
+}
+.app li span {
+  flex: 1;
+}
+.app .del {
+  color: #c00;
+  background: none;
+  border: none;
+}
+.app .remaining {
+  color: #555;
+}
+.app .filters {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.app .filters button {
+  padding: 0.3rem 0.8rem;
+}
+.app .filters button.active {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.app li .meta {
+  color: #666;
+  font-size: 0.85em;
+}
+
+.app li .meta.overdue {
+  color: #c0392b;
+  font-weight: bold;
+}
+
+.app li .priority-high {
+  color: #c0392b;
+}
+
+.app li .priority-medium {
+  color: #b9770e;
+}
