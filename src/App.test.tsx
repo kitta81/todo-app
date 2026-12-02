@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import App, { computeTaskStats, parseTasksJson, serializeTasks, SCHEMA_VERSION } from './App';
+import App, { computeTaskStats, parseTasksJson, parseStorageJson, serializeTasks, SCHEMA_VERSION } from './App';
 import type { Task } from './App';
 
 beforeEach(() => {
@@ -121,7 +121,7 @@ describe('localStorage への永続化', () => {
       version: number;
       tasks: Task[];
     };
-    expect(saved.version).toBe(3);
+    expect(saved.version).toBe(4);
     expect(saved.tasks).toHaveLength(1);
     expect(saved.tasks[0].text).toBe('保存されるタスク');
     first.unmount();
@@ -868,8 +868,8 @@ describe('統計表示', () => {
 });
 
 describe('サブタスクのスキーマ移行', () => {
-  it('スキーマバージョンは3', () => {
-    expect(SCHEMA_VERSION).toBe(3);
+  it('スキーマバージョンは4', () => {
+    expect(SCHEMA_VERSION).toBe(4);
   });
 
   it('v2 のデータはそのまま読み込める', () => {
@@ -1083,5 +1083,172 @@ describe('カバレッジ補強', () => {
       expect.stringContaining('期限なしB'),
       expect.stringContaining('期限なしC'),
     ]);
+  });
+});
+
+describe('複数リストのスキーマ移行', () => {
+  it('v3 のデータはデフォルトリストで読み込まれる', () => {
+    const raw = JSON.stringify({
+      version: 3,
+      tasks: [{ id: 'a', text: '旧タスク', done: false }],
+    });
+    const data = parseStorageJson(raw);
+    expect(data?.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+    expect(data?.tasks).toHaveLength(1);
+  });
+
+  it('v4 ではリストと所属が往復で保持される', () => {
+    const lists = [
+      { id: 'inbox', name: 'デフォルト' },
+      { id: 'w1', name: '仕事' },
+    ];
+    const tasks: Task[] = [{ id: 'a', text: '仕事タスク', done: false, listId: 'w1' }];
+    const data = parseStorageJson(serializeTasks(tasks, lists));
+    expect(data?.lists).toEqual(lists);
+    expect(data?.tasks).toEqual(tasks);
+  });
+
+  it('存在しないリストを指すタスクはデフォルト所属に直される', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      lists: [{ id: 'inbox', name: 'デフォルト' }],
+      tasks: [{ id: 'a', text: 'x', done: false, listId: 'ghost' }],
+    });
+    const data = parseStorageJson(raw);
+    expect(data?.tasks[0].listId).toBeUndefined();
+  });
+
+  it('リストが空・不正な場合はデフォルトリストになる', () => {
+    const raw = JSON.stringify({ version: 4, lists: [{ id: 1 }], tasks: [] });
+    expect(parseStorageJson(raw)?.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+  });
+
+  it('listId の型が不正なタスクは除外される', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      lists: [{ id: 'inbox', name: 'デフォルト' }],
+      tasks: [{ id: 'a', text: 'x', done: false, listId: 42 }],
+    });
+    expect(parseStorageJson(raw)?.tasks).toEqual([]);
+  });
+});
+
+describe('複数リスト操作', () => {
+  const addListViaUi = async (
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) => {
+    await user.type(screen.getByLabelText('新しいリスト名'), name);
+    await user.click(screen.getByRole('button', { name: 'リストを追加' }));
+  };
+
+  it('リストを追加して切り替えるとタスクが振り分けられる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addListViaUi(user, '仕事');
+    // 追加したリストが選択された状態でタスクを追加する
+    await user.type(screen.getByLabelText('やること'), '仕事タスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('仕事タスク')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('リスト：デフォルト'));
+    expect(screen.queryByText('仕事タスク')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /すべてのリスト/ }));
+    expect(screen.getByText('仕事タスク')).toBeInTheDocument();
+    expect(screen.getByText('仕事', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('リスト名を変更できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addListViaUi(user, '仕事');
+    await user.click(screen.getByRole('button', { name: 'リスト名を変更' }));
+    const input = screen.getByLabelText('リスト名の編集');
+    await user.clear(input);
+    await user.type(input, '業務');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByLabelText('リスト：業務')).toBeInTheDocument();
+  });
+
+  it('リストを削除するとタスクがデフォルトリストへ移る', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addListViaUi(user, '買い物');
+    await user.type(screen.getByLabelText('やること'), '牛乳');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: 'リストを削除' }));
+    expect(screen.queryByLabelText('リスト：買い物')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('リスト：デフォルト'));
+    expect(screen.getByText('牛乳')).toBeInTheDocument();
+  });
+
+  it('デフォルトリストは削除できない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByLabelText('リスト：デフォルト'));
+    expect(screen.queryByRole('button', { name: 'リストを削除' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'リスト名を変更' })).toBeInTheDocument();
+  });
+
+  it('選択中のリストは再表示後も維持される', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await addListViaUi(user, '仕事');
+    first.unmount();
+    render(<App />);
+    expect(screen.getByLabelText('リスト：仕事')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('複数リスト操作の補足', () => {
+  it('空の名前ではリストが追加されない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'リストを追加' }));
+    expect(screen.getAllByRole('button', { name: /リスト：/ })).toHaveLength(1);
+  });
+
+  it('リスト名変更で空にすると元の名前のままになる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('新しいリスト名'), '仕事');
+    await user.click(screen.getByRole('button', { name: 'リストを追加' }));
+    await user.click(screen.getByRole('button', { name: 'リスト名を変更' }));
+    const input = screen.getByLabelText('リスト名の編集');
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByLabelText('リスト：仕事')).toBeInTheDocument();
+  });
+
+  it('リスト名変更はEscapeでキャンセルできる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('新しいリスト名'), '仕事');
+    await user.click(screen.getByRole('button', { name: 'リストを追加' }));
+    await user.click(screen.getByRole('button', { name: 'リスト名を変更' }));
+    await user.type(screen.getByLabelText('リスト名の編集'), '変更中{escape}');
+    expect(screen.queryByLabelText('リスト名の編集')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('リスト：仕事')).toBeInTheDocument();
+  });
+
+  it('v4ファイルをインポートするとリストも取り込まれる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const file = new File(
+      [
+        JSON.stringify({
+          version: 4,
+          lists: [
+            { id: 'inbox', name: 'デフォルト' },
+            { id: 'h1', name: '趣味' },
+          ],
+          tasks: [{ id: 't1', text: '趣味タスク', done: false, listId: 'h1' }],
+        }),
+      ],
+      'tasks.json',
+      { type: 'application/json' },
+    );
+    await user.upload(screen.getByLabelText('インポート'), file);
+    expect(await screen.findByLabelText('リスト：趣味')).toBeInTheDocument();
+    expect(screen.getByText('趣味タスク')).toBeInTheDocument();
   });
 });
