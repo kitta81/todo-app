@@ -54,6 +54,18 @@ export interface Subtask {
   done: boolean;
 }
 
+export interface TaskList {
+  id: string;
+  name: string;
+}
+
+export const DEFAULT_LIST_ID = 'inbox';
+export const DEFAULT_LIST_NAME = 'デフォルト';
+
+export function defaultLists(): TaskList[] {
+  return [{ id: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME }];
+}
+
 export interface Task {
   id: string;
   text: string;
@@ -63,6 +75,8 @@ export interface Task {
   tags?: string[];
   repeat?: Repeat;
   subtasks?: Subtask[];
+  // 所属リスト。undefined はデフォルトリストを表す
+  listId?: string;
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -132,31 +146,60 @@ function isTask(value: unknown): value is Task {
   ) {
     return false;
   }
+  if (v.listId !== undefined && typeof v.listId !== 'string') return false;
   return true;
 }
 
-export const SCHEMA_VERSION = 3;
+function isList(value: unknown): value is TaskList {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.id === 'string' && typeof v.name === 'string' && v.name.trim() !== '';
+}
+
+export const SCHEMA_VERSION = 4;
 
 export interface TaskStorage {
   version: number;
   tasks: Task[];
+  lists?: TaskList[];
+}
+
+export interface StorageData {
+  tasks: Task[];
+  lists: TaskList[];
 }
 
 // 保存データ・インポート共通のパース。形式が不正なら null を返す
-export function parseTasksJson(raw: string): Task[] | null {
+export function parseStorageJson(raw: string): StorageData | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       // バージョン0（旧形式）: 配列をそのまま検証して取り込む
-      return (parsed as unknown[]).filter(isTask);
+      return { tasks: (parsed as unknown[]).filter(isTask), lists: defaultLists() };
     }
     if (typeof parsed === 'object' && parsed !== null) {
       const data = parsed as Partial<TaskStorage>;
       if (Array.isArray(data.tasks)) {
         const tasks = (data.tasks as unknown[]).filter(isTask);
-        if (data.version === SCHEMA_VERSION) return tasks;
-        // v1・v2 → v3 の移行: サブタスクは任意項目のため、検証済みタスクをそのまま引き継ぐ
-        if (data.version === 1 || data.version === 2) return tasks;
+        if (data.version === SCHEMA_VERSION) {
+          const lists = Array.isArray(data.lists)
+            ? (data.lists as unknown[]).filter(isList)
+            : [];
+          // デフォルトリストは常に選択肢に残す（インポートデータに含まれない場合に補う）
+          const hasInbox = lists.some((l) => l.id === DEFAULT_LIST_ID);
+          const validLists = hasInbox ? lists : [...defaultLists(), ...lists];
+          // 存在しないリストを指すタスクはデフォルトリスト所属に直す
+          const normalized = tasks.map((t) =>
+            t.listId !== undefined && !validLists.some((l) => l.id === t.listId)
+              ? { ...t, listId: undefined }
+              : t,
+          );
+          return { tasks: normalized, lists: validLists };
+        }
+        // v1〜v3 → v4 の移行: リスト概念がなかったため全タスクをデフォルトリスト所属とする
+        if (data.version === 1 || data.version === 2 || data.version === 3) {
+          return { tasks, lists: defaultLists() };
+        }
       }
     }
     // 未知の（未来の）バージョンは意味が保証できないため読み込まない
@@ -166,19 +209,28 @@ export function parseTasksJson(raw: string): Task[] | null {
   }
 }
 
+export function parseTasksJson(raw: string): Task[] | null {
+  const data = parseStorageJson(raw);
+  return data === null ? null : data.tasks;
+}
+
 // 保存データの読み込み。読めない場合は安全に空で開始する
-export function loadTasks(): Task[] {
+export function loadStorageData(): StorageData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    return parseTasksJson(raw) ?? [];
+    if (!raw) return { tasks: [], lists: defaultLists() };
+    return parseStorageJson(raw) ?? { tasks: [], lists: defaultLists() };
   } catch {
-    return [];
+    return { tasks: [], lists: defaultLists() };
   }
 }
 
-export function serializeTasks(tasks: Task[]): string {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
+export function loadTasks(): Task[] {
+  return loadStorageData().tasks;
+}
+
+export function serializeTasks(tasks: Task[], lists: TaskList[] = defaultLists()): string {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
   return JSON.stringify(data, null, 2);
 }
 
@@ -246,10 +298,12 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
   };
 }
 
-export function saveTasks(tasks: Task[]): void {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
+export function saveTasks(tasks: Task[], lists: TaskList[] = defaultLists()): void {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
+
+export const ACTIVE_LIST_KEY = 'todo-app-active-list';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'すべて' },
@@ -258,7 +312,22 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 export default function App() {
-  const [tasks, setTasks] = useState<Task[]>(loadTasks);
+  const [storageData] = useState(loadStorageData);
+  const [tasks, setTasks] = useState<Task[]>(storageData.tasks);
+  const [lists, setLists] = useState<TaskList[]>(storageData.lists);
+  const [activeListId, setActiveListId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_LIST_KEY);
+      if (saved === 'all') return 'all';
+      if (saved && storageData.lists.some((l) => l.id === saved)) return saved;
+    } catch {
+      // 保存済みリストが読めない場合は「すべてのリスト」で開始する
+    }
+    return 'all';
+  });
+  const [newListName, setNewListName] = useState<string>('');
+  const [renaming, setRenaming] = useState(false);
+  const [renameInput, setRenameInput] = useState<string>('');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState<string>('');
   const [sort, setSort] = useState<SortKey>('manual');
@@ -301,7 +370,7 @@ export default function App() {
   const [importError, setImportError] = useState<string | null>(null);
 
   const exportTasks = () => {
-    const blob = new Blob([serializeTasks(tasks)], { type: 'application/json' });
+    const blob = new Blob([serializeTasks(tasks, lists)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -312,14 +381,16 @@ export default function App() {
 
   const importTasks = async (file: File | null) => {
     if (!file) return;
-    const imported = parseTasksJson(await file.text());
+    const imported = parseStorageJson(await file.text());
     if (imported === null) {
       setImportError('ファイルの形式が正しくありません');
       return;
     }
     setImportError(null);
     setUndoSnapshot(tasks);
-    setTasks(imported);
+    setTasks(imported.tasks);
+    setLists(imported.lists);
+    setActiveListId('all');
   };
 
   const undoDelete = () => {
@@ -348,6 +419,7 @@ export default function App() {
         return;
       }
       if (editingId !== null) return;
+      if (renaming) return;
       if (e.key === 'n') {
         e.preventDefault();
         inputRef.current?.focus();
@@ -361,7 +433,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [editingId]);
+  }, [editingId, renaming]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -379,11 +451,19 @@ export default function App() {
       return;
     }
     try {
-      saveTasks(tasks);
+      saveTasks(tasks, lists);
     } catch {
       // 保存に失敗してもアプリは動き続ける（容量超過など）
     }
-  }, [tasks]);
+  }, [tasks, lists]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_LIST_KEY, activeListId);
+    } catch {
+      // 選択中リストの保存に失敗しても表示は切り替える
+    }
+  }, [activeListId]);
 
   const addTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -400,6 +480,7 @@ export default function App() {
         ...(priority ? { priority } : {}),
         ...(parseTags(tagsInput).length > 0 ? { tags: parseTags(tagsInput) } : {}),
         ...(repeat ? { repeat } : {}),
+        ...(activeListId !== 'all' ? { listId: activeListId } : {}),
       },
     ]);
     setInput('');
@@ -548,6 +629,7 @@ export default function App() {
     setUndoSnapshot(null);
     setTasks((prev) => {
       const visibleIds = prev
+        .filter(inActiveList)
         .filter((t) => {
           if (filter === 'active') return !t.done;
           if (filter === 'done') return t.done;
@@ -572,6 +654,49 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => !t.done));
   };
 
+  const addList = () => {
+    const name = newListName.trim();
+    if (!name) return;
+    const id = crypto.randomUUID();
+    setLists((prev) => [...prev, { id, name }]);
+    setNewListName('');
+    setRenaming(false);
+    setActiveListId(id);
+  };
+
+  const startRenameList = () => {
+    const current = lists.find((l) => l.id === activeListId);
+    if (!current) return;
+    setRenameInput(current.name);
+    setRenaming(true);
+  };
+
+  const saveRenameList = () => {
+    const name = renameInput.trim();
+    if (name) {
+      setLists((prev) => prev.map((l) => (l.id === activeListId ? { ...l, name } : l)));
+    }
+    setRenaming(false);
+  };
+
+  const deleteActiveList = () => {
+    // デフォルトリストは削除できない（所属先のないタスクの受け皿のため）
+    if (activeListId === 'all' || activeListId === DEFAULT_LIST_ID) return;
+    setUndoSnapshot(null);
+    setTasks((prev) =>
+      prev.map((t) => (t.listId === activeListId ? { ...t, listId: undefined } : t)),
+    );
+    setLists((prev) => prev.filter((l) => l.id !== activeListId));
+    setRenaming(false);
+    setActiveListId('all');
+  };
+
+  const inActiveList = (t: Task): boolean =>
+    activeListId === 'all' || (t.listId ?? DEFAULT_LIST_ID) === activeListId;
+
+  const listCount = (id: string): number =>
+    tasks.filter((t) => (t.listId ?? DEFAULT_LIST_ID) === id).length;
+
   const allTags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
   const remaining = tasks.filter((t) => !t.done).length;
   const overdueCount = tasks.filter(isOverdue).length;
@@ -581,6 +706,7 @@ export default function App() {
   // 統計はパネル表示中のみ計算する
   const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
   const visibleTasks = tasks
+    .filter(inActiveList)
     .filter((t) => {
       if (filter === 'active') return !t.done;
       if (filter === 'done') return t.done;
@@ -706,6 +832,84 @@ export default function App() {
             </Button>
           </Group>
         </form>
+        <Group role="group" aria-label="リスト切り替え" mt="md" gap="xs">
+          <Button
+            size="sm"
+            variant={activeListId === 'all' ? 'filled' : 'default'}
+            aria-pressed={activeListId === 'all'}
+            onClick={() => {
+              setActiveListId('all');
+              setRenaming(false);
+            }}
+          >
+            すべてのリスト（{tasks.length}）
+          </Button>
+          {lists.map((l) => (
+            <Button
+              key={l.id}
+              size="sm"
+              variant={activeListId === l.id ? 'filled' : 'default'}
+              aria-pressed={activeListId === l.id}
+              aria-label={`リスト：${l.name}`}
+              onClick={() => {
+                setActiveListId(l.id);
+                setRenaming(false);
+              }}
+            >
+              {l.name}（{listCount(l.id)}）
+            </Button>
+          ))}
+        </Group>
+        <Group mt="xs" gap="xs" align="flex-end">
+          <TextInput
+            value={newListName}
+            onChange={(e) => setNewListName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter') addList();
+            }}
+            placeholder="新しいリスト名"
+            aria-label="新しいリスト名"
+            size="sm"
+            style={{ flex: '1 1 140px', minWidth: 0 }}
+          />
+          <Button size="sm" variant="default" onClick={addList}>
+            リストを追加
+          </Button>
+          {activeListId !== 'all' && !renaming && (
+            <Button size="sm" variant="default" onClick={startRenameList}>
+              リスト名を変更
+            </Button>
+          )}
+          {activeListId !== 'all' && activeListId !== DEFAULT_LIST_ID && !renaming && (
+            <Button size="sm" variant="subtle" color="red" onClick={deleteActiveList}>
+              リストを削除
+            </Button>
+          )}
+        </Group>
+        {renaming && (
+          <Group mt="xs" gap="xs" align="flex-end">
+            <TextInput
+              value={renameInput}
+              onChange={(e) => setRenameInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === 'Enter') saveRenameList();
+                if (e.key === 'Escape') setRenaming(false);
+              }}
+              aria-label="リスト名の編集"
+              size="sm"
+              autoFocus
+              style={{ flex: '1 1 140px', minWidth: 0 }}
+            />
+            <Button size="sm" onClick={saveRenameList}>
+              保存
+            </Button>
+            <Button size="sm" variant="default" onClick={() => setRenaming(false)}>
+              キャンセル
+            </Button>
+          </Group>
+        )}
         <Text role="status" mt="md">
           残り {remaining} 件
         </Text>
@@ -1015,9 +1219,19 @@ export default function App() {
                   )}
                 </Group>
                 {editingId !== task.id &&
-                  (task.due || task.priority || task.repeat || (task.tags ?? []).length > 0) && (
+                  (task.due ||
+                    task.priority ||
+                    task.repeat ||
+                    (task.tags ?? []).length > 0 ||
+                    activeListId === 'all') && (
                     <Group gap="xs" style={{ marginLeft: 34 }}>
                       {/* marginLeft はチェックボックス（約24px）と間隔の分で、本文の開始位置に揃えるための値 */}
+                      {activeListId === 'all' && (
+                        <Badge color="grape" variant="light">
+                          {lists.find((l) => l.id === (task.listId ?? DEFAULT_LIST_ID))?.name ??
+                            DEFAULT_LIST_NAME}
+                        </Badge>
+                      )}
                       {task.due && (
                         <Text
                           size="sm"
