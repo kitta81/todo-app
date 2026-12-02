@@ -430,7 +430,7 @@ export default function App() {
 
   return (
     <MantineProvider forceColorScheme={theme}>
-      <Container component="main" size="sm" py="xl">
+      <Container component="main" size="sm" py={{ base: 'md', sm: 'xl' }}>
         <Group justify="space-between" mb="lg">
           <Title order={1}>TODO</Title>
           <Button
@@ -449,20 +449,23 @@ export default function App() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="やることを入力"
               aria-label="やること"
-              style={{ flex: '1 1 220px' }}
+              size="md"
+              style={{ flex: '1 1 100%' }}
             />
             <TextInput
               type="date"
               value={due}
               onChange={(e) => setDue(e.target.value)}
               aria-label="期限"
-              style={{ flex: '1 0 150px' }}
+              size="md"
+              style={{ flex: '1 1 45%' }}
             />
             <NativeSelect
               value={priority}
               onChange={(e) => setPriority(e.target.value as Priority | '')}
               aria-label="優先度"
-              style={{ flex: '1 0 130px' }}
+              size="md"
+              style={{ flex: '1 1 45%' }}
               data={[
                 { value: '', label: '優先度なし' },
                 ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
@@ -472,7 +475,8 @@ export default function App() {
               value={repeat}
               onChange={(e) => setRepeat(e.target.value as Repeat | '')}
               aria-label="繰り返し"
-              style={{ flex: '1 0 130px' }}
+              size="md"
+              style={{ flex: '1 1 45%' }}
               data={[
                 { value: '', label: '繰り返しなし' },
                 ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
@@ -483,19 +487,22 @@ export default function App() {
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="タグ（カンマ区切り）"
               aria-label="タグ"
-              style={{ flex: '1 0 160px' }}
+              size="md"
+              style={{ flex: '1 1 45%' }}
             />
-            <Button type="submit">追加</Button>
+            <Button type="submit" w={{ base: '100%', sm: 'auto' }}>
+              追加
+            </Button>
           </Group>
         </form>
         <Text role="status" mt="md">
           残り {remaining} 件
         </Text>
         <Group gap="xs" mt="sm">
-          <Button size="xs" variant="default" onClick={exportTasks}>
+          <Button size="sm" variant="default" onClick={exportTasks}>
             エクスポート
           </Button>
-          <Button size="xs" variant="default" component="label" htmlFor="import-file">
+          <Button size="sm" variant="default" component="label" htmlFor="import-file">
             インポート
           </Button>
           <input
@@ -539,7 +546,7 @@ export default function App() {
             <Button
               key={f.key}
               type="button"
-              size="xs"
+              size="sm"
               variant={filter === f.key ? 'filled' : 'default'}
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
@@ -549,7 +556,7 @@ export default function App() {
           ))}
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="subtle"
             color="red"
             onClick={clearCompleted}
@@ -562,7 +569,7 @@ export default function App() {
           <Paper withBorder p="xs" radius="md" mb="md" role="alert">
             <Group justify="space-between">
               <Text size="sm">削除しました</Text>
-              <Button size="xs" variant="light" onClick={undoDelete}>
+              <Button size="sm" variant="light" onClick={undoDelete}>
                 元に戻す
               </Button>
             </Group>
@@ -574,6 +581,7 @@ export default function App() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="キーワードで絞り込み"
             aria-label="検索"
+            size="md"
             style={{ flex: 1, minWidth: 160 }}
           />
           {(allTags.length > 0 || tagFilter !== '') && (
@@ -581,6 +589,7 @@ export default function App() {
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
               aria-label="タグで絞り込み"
+              size="md"
               data={[
                 { value: '', label: 'タグ：すべて' },
                 ...(tagFilter !== '' && !allTags.includes(tagFilter)
@@ -594,6 +603,7 @@ export default function App() {
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
             aria-label="並び順"
+            size="md"
             data={[
               { value: 'manual', label: '登録順' },
               { value: 'due', label: '期限順' },
@@ -617,7 +627,7 @@ export default function App() {
               style={dragId === task.id ? { opacity: 0.5 } : undefined}
             >
               <Stack gap={6}>
-                <Group gap="sm" wrap="nowrap">
+                <Group gap="sm" wrap="wrap">
                   <Checkbox
                     checked={task.done}
                     onChange={() => toggleTask(task.id)}
@@ -635,6 +645,7 @@ export default function App() {
                         }}
                         aria-label={`${task.text} の編集`}
                         autoFocus
+                        size="md"
                       />
                       <Group gap="xs" wrap="wrap">
                         <TextInput
@@ -642,13 +653,15 @@ export default function App() {
                           value={editDue}
                           onChange={(e) => setEditDue(e.target.value)}
                           aria-label={`${task.text} の期限の編集`}
-                          style={{ flex: '1 0 150px' }}
+                          size="md"
+                          style={{ flex: '1 1 45%' }}
                         />
                         <NativeSelect
                           value={editPriority}
                           onChange={(e) => setEditPriority(e.target.value as Priority | '')}
                           aria-label={`${task.text} の優先度の編集`}
-                          style={{ flex: '1 0 130px' }}
+                          size="md"
+                          style={{ flex: '1 1 45%' }}
                           data={[
                             { value: '', label: '優先度なし' },
                             ...PRIORITIES.map((p) => ({
@@ -663,7 +676,8 @@ export default function App() {
                           value={editRepeat}
                           onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
                           aria-label={`${task.text} の繰り返しの編集`}
-                          style={{ flex: '1 0 130px' }}
+                          size="md"
+                          style={{ flex: '1 1 45%' }}
                           data={[
                             { value: '', label: '繰り返しなし' },
                             ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
@@ -674,16 +688,17 @@ export default function App() {
                           onChange={(e) => setEditTags(e.target.value)}
                           aria-label={`${task.text} のタグの編集`}
                           placeholder="タグ（カンマ区切り）"
-                          style={{ flex: '1 0 150px' }}
+                          size="md"
+                          style={{ flex: '1 1 45%' }}
                         />
                       </Group>
                       <Group gap="xs">
-                        <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
+                        <Button type="button" size="sm" onClick={() => saveEdit(task.id)}>
                           保存
                         </Button>
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="default"
                           onClick={() => setEditingId(null)}
                         >
@@ -697,12 +712,14 @@ export default function App() {
                       onDoubleClick={() => startEdit(task)}
                       td={task.done ? 'line-through' : undefined}
                       c={task.done ? 'dimmed' : undefined}
-                      style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                      style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere' }}
                     >
                       {task.text}
                     </Text>
+                    <Group gap="xs" wrap="nowrap">
                     <ActionIcon
                       variant="subtle"
+                      size="lg"
                       onClick={() => moveTask(task.id, -1)}
                       disabled={sort !== 'manual' || visibleTasks.indexOf(task) === 0}
                       aria-label={`${task.text} を上へ`}
@@ -711,6 +728,7 @@ export default function App() {
                     </ActionIcon>
                     <ActionIcon
                       variant="subtle"
+                      size="lg"
                       onClick={() => moveTask(task.id, 1)}
                       disabled={
                         sort !== 'manual' || visibleTasks.indexOf(task) === visibleTasks.length - 1
@@ -721,7 +739,7 @@ export default function App() {
                     </ActionIcon>
                     <Button
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant="default"
                       onClick={() => startEdit(task)}
                       aria-label={`${task.text} を編集`}
@@ -730,12 +748,14 @@ export default function App() {
                     </Button>
                       <ActionIcon
                         variant="subtle"
+                        size="lg"
                         color="red"
                         onClick={() => deleteTask(task.id)}
                         aria-label={`${task.text} を削除`}
                       >
                         ×
                       </ActionIcon>
+                    </Group>
                     </>
                   )}
                 </Group>
