@@ -136,6 +136,19 @@ export default function App() {
   const [due, setDue] = useState<string>('');
   const [priority, setPriority] = useState<Priority | ''>('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
+
+  useEffect(() => {
+    if (undoSnapshot === null) return;
+    const timer = setTimeout(() => setUndoSnapshot(null), 5000);
+    return () => clearTimeout(timer);
+  }, [undoSnapshot]);
+
+  const undoDelete = () => {
+    if (undoSnapshot === null) return;
+    setTasks(undoSnapshot);
+    setUndoSnapshot(null);
+  };
   const [editText, setEditText] = useState<string>('');
   const [editDue, setEditDue] = useState<string>('');
   const [editPriority, setEditPriority] = useState<Priority | ''>('');
@@ -165,6 +178,7 @@ export default function App() {
 
   const addTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setUndoSnapshot(null);
     const text = input.trim();
     if (!text) return;
     setTasks((prev) => [
@@ -184,10 +198,12 @@ export default function App() {
   };
 
   const toggleTask = (id: string) => {
+    setUndoSnapshot(null);
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   };
 
   const deleteTask = (id: string) => {
+    setUndoSnapshot(tasks);
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
@@ -199,6 +215,7 @@ export default function App() {
   };
 
   const saveEdit = (id: string) => {
+    setUndoSnapshot(null);
     const text = editText.trim();
     if (text) {
       setTasks((prev) =>
@@ -233,6 +250,7 @@ export default function App() {
     task.due !== undefined && !task.done && task.due === tomorrow;
 
   const moveTask = (id: string, direction: -1 | 1) => {
+    setUndoSnapshot(null);
     setTasks((prev) => {
       const visibleIds = prev
         .filter((t) => {
@@ -254,6 +272,7 @@ export default function App() {
   };
 
   const clearCompleted = () => {
+    setUndoSnapshot(tasks);
     setTasks((prev) => prev.filter((t) => !t.done));
   };
 
@@ -372,6 +391,16 @@ export default function App() {
             完了を消す
           </Button>
         </Group>
+        {undoSnapshot !== null && (
+          <Paper withBorder p="xs" radius="md" mb="md" role="alert">
+            <Group justify="space-between">
+              <Text size="sm">削除しました</Text>
+              <Button size="xs" variant="light" onClick={undoDelete}>
+                元に戻す
+              </Button>
+            </Group>
+          </Paper>
+        )}
         <Group mb="md" gap="xs">
           <TextInput
             value={query}

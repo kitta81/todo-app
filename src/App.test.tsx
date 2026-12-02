@@ -518,3 +518,44 @@ describe('期限リマインダー', () => {
     expect(screen.getByText(/（今日）/)).toBeInTheDocument();
   });
 });
+
+describe('削除の取り消し', () => {
+  it('削除したタスクを元に戻せる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '消すタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('消すタスク を削除'));
+    expect(screen.queryByText('消すタスク')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(screen.getByText('消すタスク')).toBeInTheDocument();
+  });
+
+  it('完了の一括削除も元に戻せる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '終わったタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('終わったタスク を完了にする'));
+    await user.click(screen.getByRole('button', { name: '完了を消す' }));
+    expect(screen.queryByText('終わったタスク')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(screen.getByText('終わったタスク')).toBeInTheDocument();
+  });
+});
+
+describe('削除の取り消しの無効化（レビュー指摘への対応）', () => {
+  it('削除後に別の変更をすると元に戻せなくなる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '消すタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('消すタスク を削除'));
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
+    await user.type(input, '新しいタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.queryByRole('button', { name: '元に戻す' })).not.toBeInTheDocument();
+    expect(screen.getByText('新しいタスク')).toBeInTheDocument();
+  });
+});
