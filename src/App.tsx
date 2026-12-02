@@ -314,7 +314,7 @@ export default function App() {
             完了を消す
           </Button>
         </Group>
-        <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0 }}>
+        <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {visibleTasks.map((task) => (
             <Paper component="li" key={task.id} withBorder p="sm" radius="md">
               <Group gap="sm" wrap="nowrap">
