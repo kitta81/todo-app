@@ -509,8 +509,12 @@ describe('期限リマインダー', () => {
     await user.type(input, '今日期限のタスク');
     fireEvent.change(screen.getByLabelText('期限'), { target: { value: dateString(0) } });
     await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '明日期限のタスク');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: dateString(1) } });
+    await user.click(screen.getByRole('button', { name: '追加' }));
     expect(screen.getByText('期限切れ 1 件')).toBeInTheDocument();
     expect(screen.getByText('今日が期限 1 件')).toBeInTheDocument();
+    expect(screen.getByText('明日が期限 1 件')).toBeInTheDocument();
     expect(screen.getByText(/（今日）/)).toBeInTheDocument();
   });
 });

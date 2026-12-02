@@ -217,22 +217,20 @@ export default function App() {
     setEditingId(null);
   };
 
+  // 日付文字列はレンダリングごとに1回だけ計算する
+  const today = todayString();
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
+
   const isOverdue = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due < todayString();
+    task.due !== undefined && !task.done && task.due < today;
 
   const isDueToday = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due === todayString();
-
-  const tomorrowString = (): string => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${d.getFullYear()}-${month}-${day}`;
-  };
+    task.due !== undefined && !task.done && task.due === today;
 
   const isDueTomorrow = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due === tomorrowString();
+    task.due !== undefined && !task.done && task.due === tomorrow;
 
   const moveTask = (id: string, direction: -1 | 1) => {
     setTasks((prev) => {
