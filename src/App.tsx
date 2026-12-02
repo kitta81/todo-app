@@ -77,6 +77,7 @@ export interface Task {
   subtasks?: Subtask[];
   // 所属リスト。undefined はデフォルトリストを表す
   listId?: string;
+  pinned?: boolean;
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -147,6 +148,7 @@ function isTask(value: unknown): value is Task {
     return false;
   }
   if (v.listId !== undefined && typeof v.listId !== 'string') return false;
+  if (v.pinned !== undefined && typeof v.pinned !== 'boolean') return false;
   return true;
 }
 
@@ -348,6 +350,13 @@ export default function App() {
   const reorderByDrag = (targetId: string) => {
     if (sort !== 'manual') return;
     if (dragId === null || dragId === targetId) return;
+    const dragged = tasks.find((t) => t.id === dragId);
+    const target = tasks.find((t) => t.id === targetId);
+    // ピン留めの境界を越える並び替えは表示に反映されないため行わない
+    if (dragged && target && (dragged.pinned ?? false) !== (target.pinned ?? false)) {
+      setDragId(null);
+      return;
+    }
     setUndoSnapshot(null);
     setTasks((prev) => {
       const from = prev.findIndex((t) => t.id === dragId);
@@ -524,6 +533,11 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const togglePin = (id: string) => {
+    setUndoSnapshot(null);
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)));
+  };
+
   const toggleSubtasksOpen = (id: string) => {
     setExpandedSubtasks((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -641,6 +655,16 @@ export default function App() {
       const visibleIndex = visibleIds.indexOf(id);
       const neighborId = visibleIds[visibleIndex + direction];
       if (visibleIndex < 0 || neighborId === undefined) return prev;
+      const current = prev.find((t) => t.id === id);
+      const neighbor = prev.find((t) => t.id === neighborId);
+      // ピン留めの境界を越える移動は表示に反映されないため行わない
+      if (
+        !current ||
+        !neighbor ||
+        (current.pinned ?? false) !== (neighbor.pinned ?? false)
+      ) {
+        return prev;
+      }
       const index = prev.findIndex((t) => t.id === id);
       const target = prev.findIndex((t) => t.id === neighborId);
       const next = [...prev];
@@ -715,6 +739,9 @@ export default function App() {
     .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
     .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
     .sort((a, b) => {
+      // ピン留めしたタスクは並び順によらず先頭側に表示する
+      const pinDiff = Number(b.pinned ?? false) - Number(a.pinned ?? false);
+      if (pinDiff !== 0) return pinDiff;
       if (sort === 'manual') return 0;
       if (sort === 'due') {
         if (a.due === undefined && b.due === undefined) return 0;
@@ -1176,10 +1203,28 @@ export default function App() {
                       </Text>
                       <Group gap="xs" wrap="nowrap">
                         <ActionIcon
+                          variant={task.pinned ? 'filled' : 'subtle'}
+                          size="lg"
+                          onClick={() => togglePin(task.id)}
+                          aria-label={
+                            task.pinned
+                              ? `${task.text} のピン留めを外す`
+                              : `${task.text} をピン留め`
+                          }
+                          aria-pressed={task.pinned ?? false}
+                        >
+                          📌
+                        </ActionIcon>
+                        <ActionIcon
                           variant="subtle"
                           size="lg"
                           onClick={() => moveTask(task.id, -1)}
-                          disabled={sort !== 'manual' || visibleTasks.indexOf(task) === 0}
+                          disabled={
+                            sort !== 'manual' ||
+                            visibleTasks.indexOf(task) === 0 ||
+                            (!(task.pinned ?? false) &&
+                              (visibleTasks[visibleTasks.indexOf(task) - 1]?.pinned ?? false))
+                          }
                           aria-label={`${task.text} を上へ`}
                         >
                           ↑
@@ -1190,7 +1235,9 @@ export default function App() {
                           onClick={() => moveTask(task.id, 1)}
                           disabled={
                             sort !== 'manual' ||
-                            visibleTasks.indexOf(task) === visibleTasks.length - 1
+                            visibleTasks.indexOf(task) === visibleTasks.length - 1 ||
+                            ((task.pinned ?? false) &&
+                              !(visibleTasks[visibleTasks.indexOf(task) + 1]?.pinned ?? false))
                           }
                           aria-label={`${task.text} を下へ`}
                         >
