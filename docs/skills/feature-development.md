@@ -41,3 +41,6 @@ TODOアプリに機能を追加・変更するときの手順書。ルール本�
 - bot が作った PR（release-please のリリースPR等）は扱いが異なる。リリースPRについては [release.md](release.md) を参照
 - 途中で必要なタスクに気づいたら、その場で Issue を追加してから手を付ける（Issue のない作業を増やさない）
 - 判断に迷う仕様は、勝手に決めずユーザーに確認する
+- Mantine v9 の Collapse は `expanded` プロパティで開閉する（旧バージョンの `in` は使えない）。デフォルトでは中身をマウントしたまま隠すため、テストで閉じた状態を確認するときは「存在しないこと」ではなく可視性（`toBeVisible`）で判定する
+- Collapse の開閉トランジション（`transitionDuration` の既定値）は jsdom 上のテストを不安定にする（単体では通るがフルスイートで失敗する等）。アニメーションが要らない箇所では `transitionDuration={0}` を指定する
+- Mantine の Menu ドロップダウンはクリック後に非同期でマウントされる。テストでは `getByRole('menuitem', ...)` ではなく `findByRole('menuitem', ...)` で表示を待ってから操作する

@@ -8,6 +8,38 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+type User = ReturnType<typeof userEvent.setup>;
+
+// 追加フォームの詳細設定（期限・優先度・繰り返し・タグ）を開く
+const openAddDetails = async (user: User) => {
+  const toggle = screen.getByRole('button', { name: /詳細設定/ });
+  if (toggle.getAttribute('aria-expanded') !== 'true') {
+    await user.click(toggle);
+  }
+};
+
+// 検索欄を開く（既に開いている場合は何もしない）
+const openSearch = async (user: User) => {
+  const toggle = screen.queryByLabelText('検索を開く');
+  if (toggle) {
+    await user.click(toggle);
+  }
+};
+
+// リスト管理（追加・名前変更・削除）を開く
+const openListManager = async (user: User) => {
+  const toggle = screen.getByRole('button', { name: /リストを管理/ });
+  if (toggle.getAttribute('aria-expanded') !== 'true') {
+    await user.click(toggle);
+  }
+};
+
+// 並び順をメニューから選ぶ（ドロップダウンは非同期にマウントされるため findByRole で待つ）
+const chooseSort = async (user: User, label: '登録順' | '期限順' | '優先度順') => {
+  await user.click(screen.getByLabelText(/並び順/));
+  await user.click(await screen.findByRole('menuitem', { name: new RegExp(label) }));
+};
+
 describe('TODOアプリ', () => {
   it('タスクを追加できる', async () => {
     const user = userEvent.setup();
@@ -62,6 +94,7 @@ describe('フィルタと一括削除', () => {
     await user.type(input, 'タスクA');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, 'タスクB');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '買い物');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByLabelText('タスクA を完了にする'));
@@ -286,6 +319,7 @@ describe('期限と優先度', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), 'レポート提出');
+    await openAddDetails(user);
     fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2999-12-31' } });
     await user.selectOptions(screen.getByLabelText('優先度'), 'high');
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -440,6 +474,7 @@ describe('検索とソート', () => {
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, '掃除する');
     await user.click(screen.getByRole('button', { name: '追加' }));
+    await openSearch(user);
     await user.type(screen.getByLabelText('検索'), '牛乳');
     expect(screen.getByText('牛乳を買う')).toBeInTheDocument();
     expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
@@ -449,6 +484,7 @@ describe('検索とソート', () => {
     const user = userEvent.setup();
     render(<App />);
     const input = screen.getByLabelText('やること');
+    await openAddDetails(user);
     await user.type(input, '遅いタスク');
     fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2999-12-31' } });
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -457,7 +493,7 @@ describe('検索とソート', () => {
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, '期限なしタスク');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    await chooseSort(user, '期限順');
     const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
     expect(items[0]).toContain('早いタスク');
     expect(items[1]).toContain('遅いタスク');
@@ -468,6 +504,7 @@ describe('検索とソート', () => {
     const user = userEvent.setup();
     render(<App />);
     const input = screen.getByLabelText('やること');
+    await openAddDetails(user);
     await user.type(input, '低優先タスク');
     await user.selectOptions(screen.getByLabelText('優先度'), 'low');
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -477,7 +514,7 @@ describe('検索とソート', () => {
     await user.type(input, '優先度なしタスク');
     await user.selectOptions(screen.getByLabelText('優先度'), '');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    await user.selectOptions(screen.getByLabelText('並び順'), 'priority');
+    await chooseSort(user, '優先度順');
     const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
     expect(items[0]).toContain('高優先タスク');
     expect(items[1]).toContain('低優先タスク');
@@ -496,6 +533,7 @@ describe('検索中の並び替え（レビュー指摘への対応）', () => {
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, '対象B');
     await user.click(screen.getByRole('button', { name: '追加' }));
+    await openSearch(user);
     await user.type(screen.getByLabelText('検索'), '対象');
     await user.click(screen.getByRole('button', { name: '対象B を上へ' }));
     const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
@@ -517,6 +555,7 @@ describe('期限リマインダー', () => {
     const user = userEvent.setup();
     render(<App />);
     const input = screen.getByLabelText('やること');
+    await openAddDetails(user);
     await user.type(input, '昨日期限のタスク');
     fireEvent.change(screen.getByLabelText('期限'), { target: { value: dateString(-1) } });
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -609,6 +648,7 @@ describe('タグ', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), 'タグ付きタスク');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '仕事, 家事');
     await user.click(screen.getByRole('button', { name: '追加' }));
     expect(screen.getByText('#仕事')).toBeInTheDocument();
@@ -619,6 +659,7 @@ describe('タグ', () => {
     const user = userEvent.setup();
     render(<App />);
     const input = screen.getByLabelText('やること');
+    await openAddDetails(user);
     await user.type(input, '仕事タスク');
     await user.type(screen.getByLabelText('タグ'), '仕事');
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -648,6 +689,7 @@ describe('タグの追加対応（レビュー指摘とカバレッジ）', () =
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), '区切りテスト');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '仕事，家事、仕事');
     await user.click(screen.getByRole('button', { name: '追加' }));
     expect(screen.getByText('#仕事')).toBeInTheDocument();
@@ -659,6 +701,7 @@ describe('タグの追加対応（レビュー指摘とカバレッジ）', () =
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), '編集タグタスク');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '仕事');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByRole('button', { name: '編集タグタスク を編集' }));
@@ -674,6 +717,7 @@ describe('タグの追加対応（レビュー指摘とカバレッジ）', () =
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), '唯一のタグタスク');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '仕事');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.selectOptions(screen.getByLabelText('タグで絞り込み'), '仕事');
@@ -702,6 +746,7 @@ describe('繰り返しタスク', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText('やること'), '週次レポート');
+    await openAddDetails(user);
     fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2026-01-05' } });
     await user.selectOptions(screen.getByLabelText('繰り返し'), 'weekly');
     await user.click(screen.getByRole('button', { name: '追加' }));
@@ -777,6 +822,7 @@ describe('キーボードショートカット', () => {
   it('入力欄にフォーカスがある間は n キーでフォーカスが移らない', async () => {
     const user = userEvent.setup();
     render(<App />);
+    await openSearch(user);
     const search = screen.getByLabelText('検索');
     await user.click(search);
     await user.keyboard('n');
@@ -853,6 +899,7 @@ describe('統計表示', () => {
     await user.type(input, 'タスクA');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, 'タスクB');
+    await openAddDetails(user);
     await user.type(screen.getByLabelText('タグ'), '買い物');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByLabelText('タスクA を完了にする'));
@@ -1011,7 +1058,8 @@ describe('エクスポート', () => {
     render(<App />);
     await user.type(screen.getByLabelText('やること'), '書き出すタスク');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    await user.click(screen.getByRole('button', { name: 'エクスポート' }));
+    await user.click(screen.getByLabelText('その他'));
+    await user.click(await screen.findByRole('menuitem', { name: 'エクスポート' }));
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(revokeUrl).toHaveBeenCalledWith('blob:mock');
   });
@@ -1075,7 +1123,7 @@ describe('カバレッジ補強', () => {
       }),
     );
     render(<App />);
-    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    await chooseSort(user, '期限順');
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining('期限D'),
@@ -1138,6 +1186,7 @@ describe('複数リスト操作', () => {
     user: ReturnType<typeof userEvent.setup>,
     name: string,
   ) => {
+    await openListManager(user);
     await user.type(screen.getByLabelText('新しいリスト名'), name);
     await user.click(screen.getByRole('button', { name: 'リストを追加' }));
   };
@@ -1185,6 +1234,7 @@ describe('複数リスト操作', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByLabelText('リスト：デフォルト'));
+    await openListManager(user);
     expect(screen.queryByRole('button', { name: 'リストを削除' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'リスト名を変更' })).toBeInTheDocument();
   });
@@ -1203,6 +1253,7 @@ describe('複数リスト操作の補足', () => {
   it('空の名前ではリストが追加されない', async () => {
     const user = userEvent.setup();
     render(<App />);
+    await openListManager(user);
     await user.click(screen.getByRole('button', { name: 'リストを追加' }));
     expect(screen.getAllByRole('button', { name: /リスト：/ })).toHaveLength(1);
   });
@@ -1210,6 +1261,7 @@ describe('複数リスト操作の補足', () => {
   it('リスト名変更で空にすると元の名前のままになる', async () => {
     const user = userEvent.setup();
     render(<App />);
+    await openListManager(user);
     await user.type(screen.getByLabelText('新しいリスト名'), '仕事');
     await user.click(screen.getByRole('button', { name: 'リストを追加' }));
     await user.click(screen.getByRole('button', { name: 'リスト名を変更' }));
@@ -1222,6 +1274,7 @@ describe('複数リスト操作の補足', () => {
   it('リスト名変更はEscapeでキャンセルできる', async () => {
     const user = userEvent.setup();
     render(<App />);
+    await openListManager(user);
     await user.type(screen.getByLabelText('新しいリスト名'), '仕事');
     await user.click(screen.getByRole('button', { name: 'リストを追加' }));
     await user.click(screen.getByRole('button', { name: 'リスト名を変更' }));
@@ -1299,7 +1352,7 @@ describe('ピン留め', () => {
       }),
     );
     render(<App />);
-    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    await chooseSort(user, '期限順');
     const items = screen.getAllByRole('listitem');
     expect(items[0].textContent).toContain('ピン留めタスク');
   });
@@ -1390,5 +1443,92 @@ describe('今日のタスク絞り込み', () => {
     expect(screen.queryByText('完了済みの当日タスク')).not.toBeInTheDocument();
     await user.click(screen.getByLabelText('今日のタスクのみ表示'));
     expect(screen.getByText('明日のタスク')).toBeInTheDocument();
+  });
+});
+
+describe('ファーストビューの整理', () => {
+  it('詳細設定は初期状態では閉じていて、開くと詳細項目を入力できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const toggle = screen.getByRole('button', { name: /詳細設定/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Collapse は中身をマウントしたまま隠すため、可視性で判定する
+    expect(screen.getByLabelText('期限')).not.toBeVisible();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('期限')).toBeVisible();
+    expect(screen.getByLabelText('優先度')).toBeInTheDocument();
+    expect(screen.getByLabelText('繰り返し')).toBeInTheDocument();
+    expect(screen.getByLabelText('タグ')).toBeInTheDocument();
+  });
+
+  it('詳細項目の入力途中の値は折り畳んでも保持され、入力ありと表示される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openAddDetails(user);
+    await user.type(screen.getByLabelText('タグ'), '買い物');
+    const toggle = screen.getByRole('button', { name: /詳細設定/ });
+    await user.click(toggle);
+    expect(toggle).toHaveTextContent('（入力あり）');
+    await user.click(toggle);
+    expect(screen.getByLabelText('タグ')).toHaveValue('買い物');
+    // 保持された値のまま追加するとタグが付く
+    await user.type(screen.getByLabelText('やること'), '牛乳');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('#買い物')).toBeInTheDocument();
+  });
+
+  it('検索はアイコンから開閉でき、閉じても絞り込みは維持される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '牛乳を買う');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '掃除する');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.queryByLabelText('検索')).not.toBeInTheDocument();
+    await openSearch(user);
+    await user.type(screen.getByLabelText('検索'), '牛乳');
+    expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
+    // 閉じてもクエリは保持され、絞り込みが続く
+    await user.click(screen.getByLabelText('検索を閉じる'));
+    expect(screen.queryByLabelText('検索')).not.toBeInTheDocument();
+    expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
+    // 開き直してクリアすると絞り込みが解除される
+    await openSearch(user);
+    await user.click(screen.getByLabelText('検索をクリア'));
+    expect(screen.getByText('掃除する')).toBeInTheDocument();
+  });
+
+  it('並び順ボタンには現在の並び順が表示される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByLabelText(/並び順/)).toHaveTextContent('登録順');
+    expect(screen.getByLabelText(/並び順/)).toHaveAttribute('aria-label', '並び順：登録順');
+    await chooseSort(user, '期限順');
+    expect(screen.getByLabelText(/並び順/)).toHaveTextContent('期限順');
+    expect(screen.getByLabelText(/並び順/)).toHaveAttribute('aria-label', '並び順：期限順');
+  });
+
+  it('その他メニューのインポートでファイル選択が開く', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const fileInput = screen.getByLabelText('インポート');
+    const clickSpy = vi.spyOn(fileInput, 'click');
+    await user.click(screen.getByLabelText('その他'));
+    await user.click(await screen.findByRole('menuitem', { name: 'インポート' }));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
+  });
+
+  it('リスト管理は初期状態では閉じている', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const toggle = screen.getByRole('button', { name: /リストを管理/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('新しいリスト名')).not.toBeVisible();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('新しいリスト名')).toBeVisible();
   });
 });
