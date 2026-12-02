@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.3.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.2.1...todo-app-v0.3.0) (2026-12-02)
+
+
+### 新機能
+
+* キーボードショートカット対応 ([38e24d5](https://github.com/kitta81/todo-app/commit/38e24d57fc1da61b2889fd7acd9a098db93d46cb))
+* キーボードショートカット対応 ([20f5149](https://github.com/kitta81/todo-app/commit/20f5149c62d7e1b3694ff869f010e1f6070d580b))
+* サブタスク対応（スキーマv3） ([3085369](https://github.com/kitta81/todo-app/commit/3085369ec861434f117637cf78e0298f8e3ec5a9))
+* サブタスク対応（スキーマv3） ([90e860d](https://github.com/kitta81/todo-app/commit/90e860d0a87b6114425a27b41b5a8bdae14c8edf))
+* タスクのピン留め ([95b19b4](https://github.com/kitta81/todo-app/commit/95b19b469d6fa7f566db72e9e399faadd3e04636))
+* タスクのピン留め ([fbb3d16](https://github.com/kitta81/todo-app/commit/fbb3d160a12686b1fa7c636cd358827886d2b33f))
+* 今日のタスクへの絞り込み表示 ([a7344e4](https://github.com/kitta81/todo-app/commit/a7344e4d50d971327e66b8346795f8b20dcd9209))
+* 今日のタスクへの絞り込み表示 ([4542e52](https://github.com/kitta81/todo-app/commit/4542e52de13a74738934d92e968cc487ede51777))
+* 統計表示を追加 ([9a911f6](https://github.com/kitta81/todo-app/commit/9a911f6b2050142dbc38db0ffb23bcd9d2936ca8))
+* 統計表示を追加 ([dc97a9f](https://github.com/kitta81/todo-app/commit/dc97a9f168020cd7d90c9121d82a44d690e7e30f))
+* 複数リスト対応（スキーマv4） ([80b56ae](https://github.com/kitta81/todo-app/commit/80b56ae3ab2f5515851d29d841dd57eb0bb27f55))
+* 複数リスト対応（スキーマv4） ([41bb529](https://github.com/kitta81/todo-app/commit/41bb52903ee8acc32813e50f9df089a8fd184b58))
+
+
+### 修正
+
+* レビュー指摘対応（e.targetの型ガードとテストのuserEvent統一） ([7092bed](https://github.com/kitta81/todo-app/commit/7092beda3bfa8fee3e3c4fb162935935df477e9c))
+* レビュー指摘対応（ピン留め境界を越える並び替えを制限） ([ac8cc71](https://github.com/kitta81/todo-app/commit/ac8cc717d3b83e19552b64ae6ef16f853c03d130))
+* レビュー指摘対応（今日のタスクボタンにaria-labelを追加） ([5dcb9d5](https://github.com/kitta81/todo-app/commit/5dcb9d534c70bac9e23f364a65751444ba336dd5))
+* レビュー指摘対応（保存データ読み込みを1回化、デフォルトリストを常に補完） ([ea75ff9](https://github.com/kitta81/todo-app/commit/ea75ff9149026d5c00ca6c4de58936daeb34af1a))
+* レビュー指摘対応（次回分のサブタスクIDを振り直す） ([aa3df9c](https://github.com/kitta81/todo-app/commit/aa3df9cf5b6e599124609b661cec89d79a5855be))
+* レビュー指摘対応（統計集計を単一ループ化し、パネル表示中のみ計算） ([389f1f5](https://github.com/kitta81/todo-app/commit/389f1f5ec28d4123ba4a8a0764c5ffacf981e235))
+
 ## [0.2.1](https://github.com/kitta81/todo-app/compare/todo-app-v0.2.0...todo-app-v0.2.1) (2026-12-02)
 
 
