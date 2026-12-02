@@ -90,12 +90,9 @@ export interface TaskStorage {
   tasks: Task[];
 }
 
-// 保存データの読み込み。旧形式（配列そのまま）はバージョン0として移行し、
-// 未知のバージョンや壊れたデータは安全に空で開始する
-export function loadTasks(): Task[] {
+// 保存データ・インポート共通のパース。形式が不正なら null を返す
+export function parseTasksJson(raw: string): Task[] | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       // バージョン0（旧形式）: 配列をそのまま検証して取り込む
@@ -109,10 +106,26 @@ export function loadTasks(): Task[] {
         return (data.tasks as unknown[]).filter(isTask);
       }
     }
-    return [];
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// 保存データの読み込み。読めない場合は安全に空で開始する
+export function loadTasks(): Task[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    return parseTasksJson(raw) ?? [];
   } catch {
     return [];
   }
+}
+
+export function serializeTasks(tasks: Task[]): string {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
+  return JSON.stringify(data, null, 2);
 }
 
 export function saveTasks(tasks: Task[]): void {
@@ -143,6 +156,30 @@ export default function App() {
     const timer = setTimeout(() => setUndoSnapshot(null), 5000);
     return () => clearTimeout(timer);
   }, [undoSnapshot]);
+
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const exportTasks = () => {
+    const blob = new Blob([serializeTasks(tasks)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'todo-app-tasks.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importTasks = async (file: File | null) => {
+    if (!file) return;
+    const imported = parseTasksJson(await file.text());
+    if (imported === null) {
+      setImportError('ファイルの形式が正しくありません');
+      return;
+    }
+    setImportError(null);
+    setUndoSnapshot(tasks);
+    setTasks(imported);
+  };
 
   const undoDelete = () => {
     if (undoSnapshot === null) return;
@@ -348,6 +385,30 @@ export default function App() {
         <Text role="status" mt="md">
           残り {remaining} 件
         </Text>
+        <Group gap="xs" mt="sm">
+          <Button size="xs" variant="default" onClick={exportTasks}>
+            エクスポート
+          </Button>
+          <Button size="xs" variant="default" component="label" htmlFor="import-file">
+            インポート
+          </Button>
+          <input
+            id="import-file"
+            type="file"
+            accept="application/json"
+            hidden
+            aria-label="インポート"
+            onChange={(e) => {
+              void importTasks(e.target.files?.[0] ?? null);
+              e.target.value = '';
+            }}
+          />
+        </Group>
+        {importError !== null && (
+          <Text c="red" size="sm" role="alert" mt="xs">
+            {importError}
+          </Text>
+        )}
         {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0) && (
           <Group gap="xs" mt="xs">
             {overdueCount > 0 && (
