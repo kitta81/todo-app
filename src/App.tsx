@@ -1056,7 +1056,12 @@ export default function App() {
           )}
           <Menu position="bottom-end">
             <Menu.Target>
-              <Button type="button" size="sm" variant="default" aria-label="並び順">
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                aria-label={`並び順：${SORTS.find((s) => s.key === sort)?.label ?? ''}`}
+              >
                 ⇅ {SORTS.find((s) => s.key === sort)?.label}
               </Button>
             </Menu.Target>

@@ -36,7 +36,7 @@ const openListManager = async (user: User) => {
 
 // 並び順をメニューから選ぶ（ドロップダウンは非同期にマウントされるため findByRole で待つ）
 const chooseSort = async (user: User, label: '登録順' | '期限順' | '優先度順') => {
-  await user.click(screen.getByLabelText('並び順'));
+  await user.click(screen.getByLabelText(/並び順/));
   await user.click(await screen.findByRole('menuitem', { name: new RegExp(label) }));
 };
 
@@ -1503,9 +1503,11 @@ describe('ファーストビューの整理', () => {
   it('並び順ボタンには現在の並び順が表示される', async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByLabelText('並び順')).toHaveTextContent('登録順');
+    expect(screen.getByLabelText(/並び順/)).toHaveTextContent('登録順');
+    expect(screen.getByLabelText(/並び順/)).toHaveAttribute('aria-label', '並び順：登録順');
     await chooseSort(user, '期限順');
-    expect(screen.getByLabelText('並び順')).toHaveTextContent('期限順');
+    expect(screen.getByLabelText(/並び順/)).toHaveTextContent('期限順');
+    expect(screen.getByLabelText(/並び順/)).toHaveAttribute('aria-label', '並び順：期限順');
   });
 
   it('その他メニューのインポートでファイル選択が開く', async () => {
