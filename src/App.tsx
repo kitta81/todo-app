@@ -178,6 +178,7 @@ export default function App() {
 
   const addTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setUndoSnapshot(null);
     const text = input.trim();
     if (!text) return;
     setTasks((prev) => [
@@ -197,6 +198,7 @@ export default function App() {
   };
 
   const toggleTask = (id: string) => {
+    setUndoSnapshot(null);
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   };
 
@@ -213,6 +215,7 @@ export default function App() {
   };
 
   const saveEdit = (id: string) => {
+    setUndoSnapshot(null);
     const text = editText.trim();
     if (text) {
       setTasks((prev) =>
@@ -247,6 +250,7 @@ export default function App() {
     task.due !== undefined && !task.done && task.due === tomorrow;
 
   const moveTask = (id: string, direction: -1 | 1) => {
+    setUndoSnapshot(null);
     setTasks((prev) => {
       const visibleIds = prev
         .filter((t) => {

@@ -543,3 +543,19 @@ describe('削除の取り消し', () => {
     expect(screen.getByText('終わったタスク')).toBeInTheDocument();
   });
 });
+
+describe('削除の取り消しの無効化（レビュー指摘への対応）', () => {
+  it('削除後に別の変更をすると元に戻せなくなる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '消すタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('消すタスク を削除'));
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
+    await user.type(input, '新しいタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.queryByRole('button', { name: '元に戻す' })).not.toBeInTheDocument();
+    expect(screen.getByText('新しいタスク')).toBeInTheDocument();
+  });
+});
