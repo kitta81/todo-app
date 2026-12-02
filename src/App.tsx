@@ -258,6 +258,35 @@ export default function App() {
   const [editTags, setEditTags] = useState<string>('');
   const [editRepeat, setEditRepeat] = useState<Repeat | ''>('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // キーボードショートカット: 入力欄にフォーカスがある間は発火しない
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      if (editingId !== null) return;
+      if (e.key === 'n') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key === '/') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [editingId]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -440,14 +469,49 @@ export default function App() {
       <Container component="main" size="sm" py={{ base: 'md', sm: 'xl' }}>
         <Group justify="space-between" mb="lg">
           <Title order={1}>TODO</Title>
-          <Button
-            variant="default"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
-          >
-            {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
-          </Button>
+          <Group gap="xs">
+            <Button
+              variant="default"
+              onClick={() => setShowShortcuts((prev) => !prev)}
+              aria-label="キーボードショートカットを表示"
+              aria-expanded={showShortcuts}
+            >
+              ⌨️ ショートカット
+            </Button>
+            <Button
+              variant="default"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
+            >
+              {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
+            </Button>
+          </Group>
         </Group>
+        {showShortcuts && (
+          <Paper
+            withBorder
+            p="sm"
+            radius="md"
+            mb="md"
+            role="region"
+            aria-label="キーボードショートカット一覧"
+          >
+            <Stack gap={4}>
+              <Text size="sm">
+                <b>n</b>：新規タスクの入力欄へ移動
+              </Text>
+              <Text size="sm">
+                <b>/</b>：検索欄へ移動
+              </Text>
+              <Text size="sm">
+                <b>?</b>：この一覧を表示・非表示
+              </Text>
+              <Text size="sm" c="dimmed">
+                入力欄にフォーカスがある間は発火しません
+              </Text>
+            </Stack>
+          </Paper>
+        )}
         <form onSubmit={addTask}>
           <Group align="flex-end" grow={false} wrap="wrap">
             <TextInput
@@ -584,6 +648,7 @@ export default function App() {
         )}
         <Group mb="md" gap="xs">
           <TextInput
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="キーワードで絞り込み"

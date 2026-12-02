@@ -757,3 +757,53 @@ describe('ドラッグ＆ドロップ並び替え', () => {
     expect(after[2]).toContain('タスクB');
   });
 });
+
+describe('キーボードショートカット', () => {
+  it('n キーで新規タスク入力欄にフォーカスが移る', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('n');
+    expect(screen.getByLabelText('やること')).toHaveFocus();
+  });
+
+  it('/ キーで検索欄にフォーカスが移る', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('/');
+    expect(screen.getByLabelText('検索')).toHaveFocus();
+  });
+
+  it('入力欄にフォーカスがある間は n キーでフォーカスが移らない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const search = screen.getByLabelText('検索');
+    await user.click(search);
+    await user.keyboard('n');
+    expect(search).toHaveFocus();
+    expect(screen.getByLabelText('やること')).not.toHaveFocus();
+  });
+
+  it('? キーでショートカット一覧が表示・非表示になる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('?');
+    expect(screen.getByLabelText('キーボードショートカット一覧')).toBeInTheDocument();
+    await user.keyboard('?');
+    expect(screen.queryByLabelText('キーボードショートカット一覧')).not.toBeInTheDocument();
+  });
+
+  it('ボタンでもショートカット一覧を表示できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByLabelText('キーボードショートカットを表示'));
+    expect(screen.getByLabelText('キーボードショートカット一覧')).toBeInTheDocument();
+    expect(screen.getByText(/新規タスクの入力欄へ移動/)).toBeInTheDocument();
+  });
+
+  it('Ctrl 併用時は発火しない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('{Control>}n{/Control}');
+    expect(screen.getByLabelText('やること')).not.toHaveFocus();
+  });
+});
