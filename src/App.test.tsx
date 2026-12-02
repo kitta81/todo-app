@@ -1252,3 +1252,17 @@ describe('複数リスト操作の補足', () => {
     expect(screen.getByText('趣味タスク')).toBeInTheDocument();
   });
 });
+
+describe('複数リストの読み込み補足', () => {
+  it('v4データにデフォルトリストが含まれなければ補われる', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      lists: [{ id: 'w1', name: '仕事' }],
+      tasks: [],
+    });
+    expect(parseStorageJson(raw)?.lists).toEqual([
+      { id: 'inbox', name: 'デフォルト' },
+      { id: 'w1', name: '仕事' },
+    ]);
+  });
+});

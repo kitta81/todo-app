@@ -185,7 +185,9 @@ export function parseStorageJson(raw: string): StorageData | null {
           const lists = Array.isArray(data.lists)
             ? (data.lists as unknown[]).filter(isList)
             : [];
-          const validLists = lists.length > 0 ? lists : defaultLists();
+          // デフォルトリストは常に選択肢に残す（インポートデータに含まれない場合に補う）
+          const hasInbox = lists.some((l) => l.id === DEFAULT_LIST_ID);
+          const validLists = hasInbox ? lists : [...defaultLists(), ...lists];
           // 存在しないリストを指すタスクはデフォルトリスト所属に直す
           const normalized = tasks.map((t) =>
             t.listId !== undefined && !validLists.some((l) => l.id === t.listId)
@@ -310,13 +312,14 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 export default function App() {
-  const [tasks, setTasks] = useState<Task[]>(() => loadStorageData().tasks);
-  const [lists, setLists] = useState<TaskList[]>(() => loadStorageData().lists);
+  const [storageData] = useState(loadStorageData);
+  const [tasks, setTasks] = useState<Task[]>(storageData.tasks);
+  const [lists, setLists] = useState<TaskList[]>(storageData.lists);
   const [activeListId, setActiveListId] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(ACTIVE_LIST_KEY);
       if (saved === 'all') return 'all';
-      if (saved && loadStorageData().lists.some((l) => l.id === saved)) return saved;
+      if (saved && storageData.lists.some((l) => l.id === saved)) return saved;
     } catch {
       // 保存済みリストが読めない場合は「すべてのリスト」で開始する
     }
