@@ -5,6 +5,7 @@ export default defineConfig({
   timeout: 30_000,
   use: {
     baseURL: 'http://localhost:4173/todo-app/',
+    colorScheme: 'light',
   },
   webServer: {
     command: 'npm run build && npm run preview',
