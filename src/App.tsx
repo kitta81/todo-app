@@ -1,10 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
+export type Priority = 'high' | 'medium' | 'low';
+
 export interface Task {
   id: string;
   text: string;
   done: boolean;
+  due?: string;
+  priority?: Priority;
+}
+
+export const PRIORITIES: { key: Priority; label: string }[] = [
+  { key: 'high', label: '高' },
+  { key: 'medium', label: '中' },
+  { key: 'low', label: '低' },
+];
+
+function isPriority(value: unknown): value is Priority {
+  return value === 'high' || value === 'medium' || value === 'low';
+}
+
+function todayString(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 export type Filter = 'all' | 'active' | 'done';
@@ -14,7 +35,12 @@ export const STORAGE_KEY = 'todo-app-tasks';
 function isTask(value: unknown): value is Task {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.id === 'string' && typeof v.text === 'string' && typeof v.done === 'boolean';
+  if (typeof v.id !== 'string' || typeof v.text !== 'string' || typeof v.done !== 'boolean') {
+    return false;
+  }
+  if (v.due !== undefined && typeof v.due !== 'string') return false;
+  if (v.priority !== undefined && !isPriority(v.priority)) return false;
+  return true;
 }
 
 export function loadTasks(): Task[] {
@@ -39,8 +65,12 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [filter, setFilter] = useState<Filter>('all');
   const [input, setInput] = useState<string>('');
+  const [due, setDue] = useState<string>('');
+  const [priority, setPriority] = useState<Priority | ''>('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState<string>('');
+  const [editDue, setEditDue] = useState<string>('');
+  const [editPriority, setEditPriority] = useState<Priority | ''>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isFirstRender = useRef(true);
@@ -60,8 +90,19 @@ export default function App() {
     e.preventDefault();
     const text = input.trim();
     if (!text) return;
-    setTasks((prev) => [...prev, { id: crypto.randomUUID(), text, done: false }]);
+    setTasks((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        text,
+        done: false,
+        ...(due ? { due } : {}),
+        ...(priority ? { priority } : {}),
+      },
+    ]);
     setInput('');
+    setDue('');
+    setPriority('');
     inputRef.current?.focus();
   };
 
@@ -76,23 +117,41 @@ export default function App() {
   const startEdit = (task: Task) => {
     setEditingId(task.id);
     setEditText(task.text);
+    setEditDue(task.due ?? '');
+    setEditPriority(task.priority ?? '');
   };
 
   const saveEdit = (id: string) => {
     const text = editText.trim();
     if (text) {
-      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, text } : t)));
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                text,
+                ...(editDue ? { due: editDue } : { due: undefined }),
+                ...(editPriority ? { priority: editPriority } : { priority: undefined }),
+              }
+            : t,
+        ),
+      );
     }
     setEditingId(null);
   };
 
+  const isOverdue = (task: Task): boolean =>
+    task.due !== undefined && !task.done && task.due < todayString();
+
   const moveTask = (id: string, direction: -1 | 1) => {
     setTasks((prev) => {
-      const visibleIds = prev.filter((t) => {
-        if (filter === 'active') return !t.done;
-        if (filter === 'done') return t.done;
-        return true;
-      }).map((t) => t.id);
+      const visibleIds = prev
+        .filter((t) => {
+          if (filter === 'active') return !t.done;
+          if (filter === 'done') return t.done;
+          return true;
+        })
+        .map((t) => t.id);
       const visibleIndex = visibleIds.indexOf(id);
       const neighborId = visibleIds[visibleIndex + direction];
       if (visibleIndex < 0 || neighborId === undefined) return prev;
@@ -128,6 +187,19 @@ export default function App() {
           placeholder="やることを入力"
           aria-label="やること"
         />
+        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="期限" />
+        <select
+          value={priority}
+          onChange={(e) => setPriority(e.target.value as Priority | '')}
+          aria-label="優先度"
+        >
+          <option value="">優先度なし</option>
+          {PRIORITIES.map((p) => (
+            <option key={p.key} value={p.key}>
+              優先度：{p.label}
+            </option>
+          ))}
+        </select>
         <button type="submit">追加</button>
       </form>
       <p className="remaining" role="status">
@@ -172,6 +244,24 @@ export default function App() {
                   aria-label={`${task.text} の編集`}
                   autoFocus
                 />
+                <input
+                  type="date"
+                  value={editDue}
+                  onChange={(e) => setEditDue(e.target.value)}
+                  aria-label={`${task.text} の期限の編集`}
+                />
+                <select
+                  value={editPriority}
+                  onChange={(e) => setEditPriority(e.target.value as Priority | '')}
+                  aria-label={`${task.text} の優先度の編集`}
+                >
+                  <option value="">優先度なし</option>
+                  {PRIORITIES.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      優先度：{p.label}
+                    </option>
+                  ))}
+                </select>
                 <button type="button" onClick={() => saveEdit(task.id)}>
                   保存
                 </button>
@@ -182,6 +272,17 @@ export default function App() {
             ) : (
               <>
                 <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
+                {task.due && (
+                  <span className={task.done ? 'meta' : isOverdue(task) ? 'meta overdue' : 'meta'}>
+                    期限：{task.due}
+                    {isOverdue(task) && !task.done ? '（期限切れ）' : ''}
+                  </span>
+                )}
+                {task.priority && (
+                  <span className={`meta priority-${task.priority}`}>
+                    優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => moveTask(task.id, -1)}

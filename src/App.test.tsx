@@ -239,6 +239,55 @@ describe('編集のキー操作とダブルクリック', () => {
   });
 });
 
+describe('期限と優先度', () => {
+  it('期限と優先度を指定して追加できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), 'レポート提出');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2999-12-31' } });
+    await user.selectOptions(screen.getByLabelText('優先度'), 'high');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('期限：2999-12-31')).toBeInTheDocument();
+    expect(screen.getByText('優先度：高', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('期限切れの未完了タスクは期限切れと表示される', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([{ id: 'a', text: '昔のタスク', done: false, due: '2000-01-01' }]),
+    );
+    render(<App />);
+    expect(screen.getByText('期限：2000-01-01（期限切れ）')).toBeInTheDocument();
+  });
+
+  it('完了済みなら期限切れ表示にならない', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([{ id: 'a', text: '終わったタスク', done: true, due: '2000-01-01' }]),
+    );
+    render(<App />);
+    expect(screen.getByText('期限：2000-01-01')).toBeInTheDocument();
+    expect(screen.queryByText(/期限切れ/)).not.toBeInTheDocument();
+  });
+
+  it('編集で期限と優先度を変更できる', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([{ id: 'a', text: '編集対象', done: false }]),
+    );
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: '編集対象 を編集' }));
+    fireEvent.change(screen.getByLabelText('編集対象 の期限の編集'), {
+      target: { value: '2999-01-01' },
+    });
+    await user.selectOptions(screen.getByLabelText('編集対象 の優先度の編集'), 'low');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByText('期限：2999-01-01')).toBeInTheDocument();
+    expect(screen.getByText('優先度：低', { selector: 'span' })).toBeInTheDocument();
+  });
+});
+
 describe('レビュー指摘への対応', () => {
   it('フィルタ適用中でも表示上の隣と入れ替わる', async () => {
     const user = userEvent.setup();
