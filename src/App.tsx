@@ -58,16 +58,41 @@ function isTask(value: unknown): value is Task {
   return true;
 }
 
+export const SCHEMA_VERSION = 1;
+
+export interface TaskStorage {
+  version: number;
+  tasks: Task[];
+}
+
+// 保存データの読み込み。旧形式（配列そのまま）はバージョン0として移行し、
+// 未知のバージョンや壊れたデータは安全に空で開始する
 export function loadTasks(): Task[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return (parsed as unknown[]).filter(isTask);
+    if (Array.isArray(parsed)) {
+      // バージョン0（旧形式）: 配列をそのまま検証して取り込む
+      return (parsed as unknown[]).filter(isTask);
+    }
+    if (typeof parsed === 'object' && parsed !== null) {
+      const data = parsed as Partial<TaskStorage>;
+      // バージョンを上げるときは、ここに旧バージョンからの移行処理を追加すること。
+      // 未知の（未来の）バージョンは意味が保証できないため読み込まない。
+      if (data.version === SCHEMA_VERSION && Array.isArray(data.tasks)) {
+        return (data.tasks as unknown[]).filter(isTask);
+      }
+    }
+    return [];
   } catch {
     return [];
   }
+}
+
+export function saveTasks(tasks: Task[]): void {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 const FILTERS: { key: Filter; label: string }[] = [
@@ -105,7 +130,7 @@ export default function App() {
       return;
     }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      saveTasks(tasks);
     } catch {
       // 保存に失敗してもアプリは動き続ける（容量超過など）
     }

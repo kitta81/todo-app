@@ -116,9 +116,13 @@ describe('localStorage への永続化', () => {
     const first = render(<App />);
     await user.type(screen.getByLabelText('やること'), '保存されるタスク');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    const saved = JSON.parse(localStorage.getItem('todo-app-tasks') ?? '[]') as Task[];
-    expect(saved).toHaveLength(1);
-    expect(saved[0].text).toBe('保存されるタスク');
+    const saved = JSON.parse(localStorage.getItem('todo-app-tasks') ?? '{}') as {
+      version: number;
+      tasks: Task[];
+    };
+    expect(saved.version).toBe(1);
+    expect(saved.tasks).toHaveLength(1);
+    expect(saved.tasks[0].text).toBe('保存されるタスク');
     first.unmount();
     render(<App />);
     expect(screen.getByText('保存されるタスク')).toBeInTheDocument();
@@ -131,6 +135,30 @@ describe('localStorage への永続化', () => {
     );
     render(<App />);
     expect(screen.getByText('前回のタスク')).toBeInTheDocument();
+    expect(screen.getByText('残り 0 件')).toBeInTheDocument();
+  });
+
+  it('バージョン1形式のデータが初期表示される', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 1,
+        tasks: [{ id: 'a', text: '現行形式のタスク', done: false }],
+      }),
+    );
+    render(<App />);
+    expect(screen.getByText('現行形式のタスク')).toBeInTheDocument();
+  });
+
+  it('未知のバージョンのデータは取り込まない', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 99,
+        tasks: [{ id: 'a', text: '未来のタスク', done: false }],
+      }),
+    );
+    render(<App />);
     expect(screen.getByText('残り 0 件')).toBeInTheDocument();
   });
 
