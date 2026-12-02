@@ -449,18 +449,20 @@ export default function App() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="やることを入力"
               aria-label="やること"
-              style={{ flex: 1, minWidth: 160 }}
+              style={{ flex: '1 1 220px' }}
             />
             <TextInput
               type="date"
               value={due}
               onChange={(e) => setDue(e.target.value)}
               aria-label="期限"
+              style={{ flex: '1 1 150px' }}
             />
             <NativeSelect
               value={priority}
               onChange={(e) => setPriority(e.target.value as Priority | '')}
               aria-label="優先度"
+              style={{ flex: '1 1 130px' }}
               data={[
                 { value: '', label: '優先度なし' },
                 ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
@@ -470,6 +472,7 @@ export default function App() {
               value={repeat}
               onChange={(e) => setRepeat(e.target.value as Repeat | '')}
               aria-label="繰り返し"
+              style={{ flex: '1 1 130px' }}
               data={[
                 { value: '', label: '繰り返しなし' },
                 ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
@@ -480,6 +483,7 @@ export default function App() {
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="タグ（カンマ区切り）"
               aria-label="タグ"
+              style={{ flex: '1 1 160px' }}
             />
             <Button type="submit">追加</Button>
           </Group>
@@ -612,14 +616,15 @@ export default function App() {
               onDrop={() => reorderByDrag(task.id)}
               style={dragId === task.id ? { opacity: 0.5 } : undefined}
             >
-              <Group gap="sm" wrap="nowrap">
-                <Checkbox
-                  checked={task.done}
-                  onChange={() => toggleTask(task.id)}
-                  aria-label={`${task.text} を完了にする`}
-                />
-                {editingId === task.id ? (
-                  <>
+              <Stack gap={6}>
+                <Group gap="sm" wrap="nowrap">
+                  <Checkbox
+                    checked={task.done}
+                    onChange={() => toggleTask(task.id)}
+                    aria-label={`${task.text} を完了にする`}
+                  />
+                  {editingId === task.id ? (
+                    <Group gap="xs" wrap="wrap" style={{ flex: 1 }}>
                     <TextInput
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
@@ -630,7 +635,7 @@ export default function App() {
                       }}
                       aria-label={`${task.text} の編集`}
                       autoFocus
-                      style={{ flex: 1 }}
+                      style={{ flex: '1 1 180px' }}
                     />
                     <TextInput
                       type="date"
@@ -668,49 +673,25 @@ export default function App() {
                     <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
                       保存
                     </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="default"
-                      onClick={() => setEditingId(null)}
-                    >
-                      キャンセル
-                    </Button>
-                  </>
-                ) : (
-                  <>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="default"
+                        onClick={() => setEditingId(null)}
+                      >
+                        キャンセル
+                      </Button>
+                    </Group>
+                  ) : (
+                    <>
                     <Text
                       onDoubleClick={() => startEdit(task)}
                       td={task.done ? 'line-through' : undefined}
                       c={task.done ? 'dimmed' : undefined}
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
                     >
                       {task.text}
                     </Text>
-                    {task.due && (
-                      <Text
-                        size="sm"
-                        c={isOverdue(task) ? 'red' : isDueToday(task) ? 'orange' : 'dimmed'}
-                      >
-                        期限：{task.due}
-                        {isOverdue(task) ? '（期限切れ）' : isDueToday(task) ? '（今日）' : ''}
-                      </Text>
-                    )}
-                    {task.priority && (
-                      <Badge color={PRIORITY_COLORS[task.priority]} variant="light">
-                        優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
-                      </Badge>
-                    )}
-                    {task.repeat && (
-                      <Badge color="teal" variant="light">
-                        繰り返し：{REPEATS.find((r) => r.key === task.repeat)?.label}
-                      </Badge>
-                    )}
-                    {(task.tags ?? []).map((tag) => (
-                      <Badge key={tag} color="gray" variant="outline">
-                        #{tag}
-                      </Badge>
-                    ))}
                     <ActionIcon
                       variant="subtle"
                       onClick={() => moveTask(task.id, -1)}
@@ -738,17 +719,47 @@ export default function App() {
                     >
                       編集
                     </Button>
-                    <ActionIcon
-                      variant="subtle"
-                      color="red"
-                      onClick={() => deleteTask(task.id)}
-                      aria-label={`${task.text} を削除`}
-                    >
-                      ×
-                    </ActionIcon>
-                  </>
-                )}
-              </Group>
+                      <ActionIcon
+                        variant="subtle"
+                        color="red"
+                        onClick={() => deleteTask(task.id)}
+                        aria-label={`${task.text} を削除`}
+                      >
+                        ×
+                      </ActionIcon>
+                    </>
+                  )}
+                </Group>
+                {editingId !== task.id &&
+                  (task.due || task.priority || task.repeat || (task.tags ?? []).length > 0) && (
+                    <Group gap="xs" style={{ marginLeft: 34 }}>
+                      {task.due && (
+                        <Text
+                          size="sm"
+                          c={isOverdue(task) ? 'red' : isDueToday(task) ? 'orange' : 'dimmed'}
+                        >
+                          期限：{task.due}
+                          {isOverdue(task) ? '（期限切れ）' : isDueToday(task) ? '（今日）' : ''}
+                        </Text>
+                      )}
+                      {task.priority && (
+                        <Badge color={PRIORITY_COLORS[task.priority]} variant="light">
+                          優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
+                        </Badge>
+                      )}
+                      {task.repeat && (
+                        <Badge color="teal" variant="light">
+                          繰り返し：{REPEATS.find((r) => r.key === task.repeat)?.label}
+                        </Badge>
+                      )}
+                      {(task.tags ?? []).map((tag) => (
+                        <Badge key={tag} color="gray" variant="outline">
+                          #{tag}
+                        </Badge>
+                      ))}
+                    </Group>
+                  )}
+              </Stack>
             </Paper>
           ))}
         </Stack>
