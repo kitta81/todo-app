@@ -1,6 +1,6 @@
 # TODOアプリ
 
-React + Vite + TypeScript で作ったシンプルなTODOアプリ。データ保存なし（ブラウザのメモリ上のみ）。
+React + Vite + TypeScript で作ったシンプルなTODOアプリ。タスクはブラウザの localStorage に保存され、再読み込み後も残ります。
 
 ## 開発
 最初に依存関係をインストールしてください。

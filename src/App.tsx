@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 export interface Task {
@@ -9,6 +9,26 @@ export interface Task {
 
 export type Filter = 'all' | 'active' | 'done';
 
+export const STORAGE_KEY = 'todo-app-tasks';
+
+function isTask(value: unknown): value is Task {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.id === 'string' && typeof v.text === 'string' && typeof v.done === 'boolean';
+}
+
+export function loadTasks(): Task[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as unknown[]).filter(isTask);
+  } catch {
+    return [];
+  }
+}
+
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'すべて' },
   { key: 'active', label: '未完了' },
@@ -16,10 +36,23 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 export default function App() {
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [filter, setFilter] = useState<Filter>('all');
   const [input, setInput] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch {
+      // 保存に失敗してもアプリは動き続ける（容量超過など）
+    }
+  }, [tasks]);
 
   const addTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

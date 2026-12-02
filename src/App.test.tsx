@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from './App';
+import type { Task } from './App';
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('TODOアプリ', () => {
   it('タスクを追加できる', async () => {
@@ -98,5 +103,46 @@ describe('完了を消すボタンの有効・無効', () => {
     expect(clearButton).toBeDisabled();
     await user.click(screen.getByLabelText('片付け を完了にする'));
     expect(clearButton).toBeEnabled();
+  });
+});
+
+describe('localStorage への永続化', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('追加したタスクが保存され、再表示でも残る', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.type(screen.getByLabelText('やること'), '保存されるタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    const saved = JSON.parse(localStorage.getItem('todo-app-tasks') ?? '[]') as Task[];
+    expect(saved).toHaveLength(1);
+    expect(saved[0].text).toBe('保存されるタスク');
+    first.unmount();
+    render(<App />);
+    expect(screen.getByText('保存されるタスク')).toBeInTheDocument();
+  });
+
+  it('保存済みデータが初期表示される', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([{ id: 'a', text: '前回のタスク', done: true }]),
+    );
+    render(<App />);
+    expect(screen.getByText('前回のタスク')).toBeInTheDocument();
+    expect(screen.getByText('残り 0 件')).toBeInTheDocument();
+  });
+
+  it('不正なデータでも空で始まる', () => {
+    localStorage.setItem('todo-app-tasks', '{not json');
+    render(<App />);
+    expect(screen.getByText('残り 0 件')).toBeInTheDocument();
+  });
+
+  it('形式の違うデータは取り込まない', () => {
+    localStorage.setItem('todo-app-tasks', JSON.stringify([{ id: 1, text: 'x' }, 'junk', null]));
+    render(<App />);
+    expect(screen.getByText('残り 0 件')).toBeInTheDocument();
   });
 });
