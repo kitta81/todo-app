@@ -1,5 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import {
+  ActionIcon,
+  Badge,
+  Button,
+  Checkbox,
+  Container,
+  Group,
+  MantineProvider,
+  NativeSelect,
+  Paper,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+
+const PRIORITY_COLORS: Record<Priority, string> = {
+  high: 'red',
+  medium: 'yellow',
+  low: 'blue',
+};
 
 export type Priority = 'high' | 'medium' | 'low';
 
@@ -226,157 +247,187 @@ export default function App() {
   });
 
   return (
-    <main className="app">
-      <h1>TODO</h1>
-      <button
-        type="button"
-        className="theme-toggle"
-        onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
-      >
-        {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
-      </button>
-      <form onSubmit={addTask}>
-        <input
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="やることを入力"
-          aria-label="やること"
-        />
-        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="期限" />
-        <select
-          value={priority}
-          onChange={(e) => setPriority(e.target.value as Priority | '')}
-          aria-label="優先度"
-        >
-          <option value="">優先度なし</option>
-          {PRIORITIES.map((p) => (
-            <option key={p.key} value={p.key}>
-              優先度：{p.label}
-            </option>
-          ))}
-        </select>
-        <button type="submit">追加</button>
-      </form>
-      <p className="remaining" role="status">
-        残り {remaining} 件
-      </p>
-      <div className="filters" role="group" aria-label="フィルタ">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            aria-pressed={filter === f.key}
-            className={filter === f.key ? 'active' : ''}
-            onClick={() => setFilter(f.key)}
+    <MantineProvider forceColorScheme={theme}>
+      <Container component="main" size="sm" py="xl">
+        <Group justify="space-between" mb="lg">
+          <Title order={1}>TODO</Title>
+          <Button
+            variant="default"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
           >
-            {f.label}
-          </button>
-        ))}
-        <button type="button" onClick={clearCompleted} disabled={completedCount === 0}>
-          完了を消す
-        </button>
-      </div>
-      <ul>
-        {visibleTasks.map((task) => (
-          <li key={task.id} className={task.done ? 'done' : ''}>
-            <input
-              type="checkbox"
-              checked={task.done}
-              onChange={() => toggleTask(task.id)}
-              aria-label={`${task.text} を完了にする`}
+            {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
+          </Button>
+        </Group>
+        <form onSubmit={addTask}>
+          <Group align="flex-end" grow={false} wrap="wrap">
+            <TextInput
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="やることを入力"
+              aria-label="やること"
+              style={{ flex: 1, minWidth: 160 }}
             />
-            {editingId === task.id ? (
-              <>
-                <input
-                  type="text"
-                  value={editText}
-                  onChange={(e) => setEditText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.nativeEvent.isComposing) return;
-                    if (e.key === 'Enter') saveEdit(task.id);
-                    if (e.key === 'Escape') setEditingId(null);
-                  }}
-                  aria-label={`${task.text} の編集`}
-                  autoFocus
+            <TextInput
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              aria-label="期限"
+            />
+            <NativeSelect
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as Priority | '')}
+              aria-label="優先度"
+              data={[
+                { value: '', label: '優先度なし' },
+                ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
+              ]}
+            />
+            <Button type="submit">追加</Button>
+          </Group>
+        </form>
+        <Text role="status" mt="md">
+          残り {remaining} 件
+        </Text>
+        <Group role="group" aria-label="フィルタ" mt="sm" mb="md" gap="xs">
+          {FILTERS.map((f) => (
+            <Button
+              key={f.key}
+              type="button"
+              size="xs"
+              variant={filter === f.key ? 'filled' : 'default'}
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+            </Button>
+          ))}
+          <Button
+            type="button"
+            size="xs"
+            variant="subtle"
+            color="red"
+            onClick={clearCompleted}
+            disabled={completedCount === 0}
+          >
+            完了を消す
+          </Button>
+        </Group>
+        <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          {visibleTasks.map((task) => (
+            <Paper component="li" key={task.id} withBorder p="sm" radius="md">
+              <Group gap="sm" wrap="nowrap">
+                <Checkbox
+                  checked={task.done}
+                  onChange={() => toggleTask(task.id)}
+                  aria-label={`${task.text} を完了にする`}
                 />
-                <input
-                  type="date"
-                  value={editDue}
-                  onChange={(e) => setEditDue(e.target.value)}
-                  aria-label={`${task.text} の期限の編集`}
-                />
-                <select
-                  value={editPriority}
-                  onChange={(e) => setEditPriority(e.target.value as Priority | '')}
-                  aria-label={`${task.text} の優先度の編集`}
-                >
-                  <option value="">優先度なし</option>
-                  {PRIORITIES.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      優先度：{p.label}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => saveEdit(task.id)}>
-                  保存
-                </button>
-                <button type="button" onClick={() => setEditingId(null)}>
-                  キャンセル
-                </button>
-              </>
-            ) : (
-              <>
-                <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
-                {task.due && (
-                  <span className={task.done ? 'meta' : isOverdue(task) ? 'meta overdue' : 'meta'}>
-                    期限：{task.due}
-                    {isOverdue(task) && !task.done ? '（期限切れ）' : ''}
-                  </span>
+                {editingId === task.id ? (
+                  <>
+                    <TextInput
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Enter') saveEdit(task.id);
+                        if (e.key === 'Escape') setEditingId(null);
+                      }}
+                      aria-label={`${task.text} の編集`}
+                      autoFocus
+                      style={{ flex: 1 }}
+                    />
+                    <TextInput
+                      type="date"
+                      value={editDue}
+                      onChange={(e) => setEditDue(e.target.value)}
+                      aria-label={`${task.text} の期限の編集`}
+                    />
+                    <NativeSelect
+                      value={editPriority}
+                      onChange={(e) => setEditPriority(e.target.value as Priority | '')}
+                      aria-label={`${task.text} の優先度の編集`}
+                      data={[
+                        { value: '', label: '優先度なし' },
+                        ...PRIORITIES.map((p) => ({
+                          value: p.key,
+                          label: `優先度：${p.label}`,
+                        })),
+                      ]}
+                    />
+                    <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
+                      保存
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="default"
+                      onClick={() => setEditingId(null)}
+                    >
+                      キャンセル
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Text
+                      onDoubleClick={() => startEdit(task)}
+                      td={task.done ? 'line-through' : undefined}
+                      c={task.done ? 'dimmed' : undefined}
+                      style={{ flex: 1 }}
+                    >
+                      {task.text}
+                    </Text>
+                    {task.due && (
+                      <Text size="sm" c={isOverdue(task) ? 'red' : 'dimmed'}>
+                        期限：{task.due}
+                        {isOverdue(task) ? '（期限切れ）' : ''}
+                      </Text>
+                    )}
+                    {task.priority && (
+                      <Badge color={PRIORITY_COLORS[task.priority]} variant="light">
+                        優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
+                      </Badge>
+                    )}
+                    <ActionIcon
+                      variant="subtle"
+                      onClick={() => moveTask(task.id, -1)}
+                      disabled={visibleTasks.indexOf(task) === 0}
+                      aria-label={`${task.text} を上へ`}
+                    >
+                      ↑
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="subtle"
+                      onClick={() => moveTask(task.id, 1)}
+                      disabled={visibleTasks.indexOf(task) === visibleTasks.length - 1}
+                      aria-label={`${task.text} を下へ`}
+                    >
+                      ↓
+                    </ActionIcon>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="default"
+                      onClick={() => startEdit(task)}
+                      aria-label={`${task.text} を編集`}
+                    >
+                      編集
+                    </Button>
+                    <ActionIcon
+                      variant="subtle"
+                      color="red"
+                      onClick={() => deleteTask(task.id)}
+                      aria-label={`${task.text} を削除`}
+                    >
+                      ×
+                    </ActionIcon>
+                  </>
                 )}
-                {task.priority && (
-                  <span className={`meta priority-${task.priority}`}>
-                    優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => moveTask(task.id, -1)}
-                  disabled={visibleTasks.indexOf(task) === 0}
-                  aria-label={`${task.text} を上へ`}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveTask(task.id, 1)}
-                  disabled={visibleTasks.indexOf(task) === visibleTasks.length - 1}
-                  aria-label={`${task.text} を下へ`}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startEdit(task)}
-                  aria-label={`${task.text} を編集`}
-                >
-                  編集
-                </button>
-                <button
-                  type="button"
-                  className="del"
-                  onClick={() => deleteTask(task.id)}
-                  aria-label={`${task.text} を削除`}
-                >
-                  ×
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-    </main>
+              </Group>
+            </Paper>
+          ))}
+        </Stack>
+      </Container>
+    </MantineProvider>
   );
 }
