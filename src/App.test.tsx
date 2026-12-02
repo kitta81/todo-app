@@ -682,3 +682,43 @@ describe('タグの追加対応（レビュー指摘とカバレッジ）', () =
     expect(screen.queryByText('不正タグタスク')).not.toBeInTheDocument();
   });
 });
+
+describe('繰り返しタスク', () => {
+  it('毎週タスクを完了すると翌週のタスクが作られる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '週次レポート');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2026-01-05' } });
+    await user.selectOptions(screen.getByLabelText('繰り返し'), 'weekly');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('繰り返し：毎週')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('週次レポート を完了にする'));
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(screen.getByText(/期限：2026-01-12/)).toBeInTheDocument();
+    expect(screen.getByText('残り 1 件')).toBeInTheDocument();
+  });
+
+  it('繰り返しの形式が違うデータは取り込まない', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 2,
+        tasks: [{ id: 'a', text: '不正な繰り返し', done: false, repeat: 'yearly' }],
+      }),
+    );
+    render(<App />);
+    expect(screen.queryByText('不正な繰り返し')).not.toBeInTheDocument();
+  });
+});
+
+describe('nextDueDate の計算', () => {
+  it('毎日・毎週・毎月の次回期限を計算できる', async () => {
+    const { nextDueDate } = await import('./App');
+    expect(nextDueDate('2026-01-05', 'daily', '2026-01-01')).toBe('2026-01-06');
+    expect(nextDueDate('2026-01-05', 'weekly', '2026-01-01')).toBe('2026-01-12');
+    expect(nextDueDate('2026-01-05', 'monthly', '2026-01-01')).toBe('2026-02-05');
+    expect(nextDueDate(undefined, 'daily', '2026-01-01')).toBe('2026-01-02');
+    expect(nextDueDate('2026-01-31', 'monthly', '2026-01-01')).toBe('2026-03-03');
+  });
+});

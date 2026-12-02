@@ -24,6 +24,30 @@ const PRIORITY_COLORS: Record<Priority, string> = {
 
 export type Priority = 'high' | 'medium' | 'low';
 
+export type Repeat = 'daily' | 'weekly' | 'monthly';
+
+export const REPEATS: { key: Repeat; label: string }[] = [
+  { key: 'daily', label: '毎日' },
+  { key: 'weekly', label: '毎週' },
+  { key: 'monthly', label: '毎月' },
+];
+
+function isRepeat(value: unknown): value is Repeat {
+  return value === 'daily' || value === 'weekly' || value === 'monthly';
+}
+
+// 繰り返しの次回期限を計算する（基準日がない場合は今日から）
+export function nextDueDate(base: string | undefined, repeat: Repeat, today: string): string {
+  const [y, m, d] = (base ?? today).split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  if (repeat === 'daily') date.setDate(date.getDate() + 1);
+  if (repeat === 'weekly') date.setDate(date.getDate() + 7);
+  if (repeat === 'monthly') date.setMonth(date.getMonth() + 1);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export interface Task {
   id: string;
   text: string;
@@ -31,6 +55,7 @@ export interface Task {
   due?: string;
   priority?: Priority;
   tags?: string[];
+  repeat?: Repeat;
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -87,6 +112,7 @@ function isTask(value: unknown): value is Task {
   ) {
     return false;
   }
+  if (v.repeat !== undefined && !isRepeat(v.repeat)) return false;
   return true;
 }
 
@@ -162,6 +188,7 @@ export default function App() {
   const [due, setDue] = useState<string>('');
   const [priority, setPriority] = useState<Priority | ''>('');
   const [tagsInput, setTagsInput] = useState<string>('');
+  const [repeat, setRepeat] = useState<Repeat | ''>('');
   const [tagFilter, setTagFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
@@ -205,6 +232,7 @@ export default function App() {
   const [editDue, setEditDue] = useState<string>('');
   const [editPriority, setEditPriority] = useState<Priority | ''>('');
   const [editTags, setEditTags] = useState<string>('');
+  const [editRepeat, setEditRepeat] = useState<Repeat | ''>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -243,18 +271,33 @@ export default function App() {
         ...(due ? { due } : {}),
         ...(priority ? { priority } : {}),
         ...(parseTags(tagsInput).length > 0 ? { tags: parseTags(tagsInput) } : {}),
+        ...(repeat ? { repeat } : {}),
       },
     ]);
     setInput('');
     setDue('');
     setPriority('');
     setTagsInput('');
+    setRepeat('');
     inputRef.current?.focus();
   };
 
   const toggleTask = (id: string) => {
     setUndoSnapshot(null);
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+    setTasks((prev) => {
+      const target = prev.find((t) => t.id === id);
+      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      // 繰り返しタスクを完了したら、次回のタスクを自動で追加する
+      if (target && !target.done && target.repeat) {
+        next.push({
+          ...target,
+          id: crypto.randomUUID(),
+          done: false,
+          due: nextDueDate(target.due, target.repeat, todayString()),
+        });
+      }
+      return next;
+    });
   };
 
   const deleteTask = (id: string) => {
@@ -268,6 +311,7 @@ export default function App() {
     setEditDue(task.due ?? '');
     setEditPriority(task.priority ?? '');
     setEditTags((task.tags ?? []).join(', '));
+    setEditRepeat(task.repeat ?? '');
   };
 
   const saveEdit = (id: string) => {
@@ -285,6 +329,7 @@ export default function App() {
                 ...(parseTags(editTags).length > 0
                   ? { tags: parseTags(editTags) }
                   : { tags: undefined }),
+                ...(editRepeat ? { repeat: editRepeat } : { repeat: undefined }),
               }
             : t,
         ),
@@ -402,6 +447,15 @@ export default function App() {
               data={[
                 { value: '', label: '優先度なし' },
                 ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
+              ]}
+            />
+            <NativeSelect
+              value={repeat}
+              onChange={(e) => setRepeat(e.target.value as Repeat | '')}
+              aria-label="繰り返し"
+              data={[
+                { value: '', label: '繰り返しなし' },
+                ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
               ]}
             />
             <TextInput
@@ -567,6 +621,15 @@ export default function App() {
                         })),
                       ]}
                     />
+                    <NativeSelect
+                      value={editRepeat}
+                      onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
+                      aria-label={`${task.text} の繰り返しの編集`}
+                      data={[
+                        { value: '', label: '繰り返しなし' },
+                        ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
+                      ]}
+                    />
                     <TextInput
                       value={editTags}
                       onChange={(e) => setEditTags(e.target.value)}
@@ -607,6 +670,11 @@ export default function App() {
                     {task.priority && (
                       <Badge color={PRIORITY_COLORS[task.priority]} variant="light">
                         優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
+                      </Badge>
+                    )}
+                    {task.repeat && (
+                      <Badge color="teal" variant="light">
+                        繰り返し：{REPEATS.find((r) => r.key === task.repeat)?.label}
                       </Badge>
                     )}
                     {(task.tags ?? []).map((tag) => (
