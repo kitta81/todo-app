@@ -51,6 +51,10 @@ function todayString(): string {
 
 export type Filter = 'all' | 'active' | 'done';
 
+export type SortKey = 'manual' | 'due' | 'priority';
+
+const PRIORITY_ORDER: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
+
 export const STORAGE_KEY = 'todo-app-tasks';
 export const THEME_KEY = 'todo-app-theme';
 
@@ -125,6 +129,8 @@ const FILTERS: { key: Filter; label: string }[] = [
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState<string>('');
+  const [sort, setSort] = useState<SortKey>('manual');
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [input, setInput] = useState<string>('');
   const [due, setDue] = useState<string>('');
@@ -240,11 +246,27 @@ export default function App() {
 
   const remaining = tasks.filter((t) => !t.done).length;
   const completedCount = tasks.length - remaining;
-  const visibleTasks = tasks.filter((t) => {
-    if (filter === 'active') return !t.done;
-    if (filter === 'done') return t.done;
-    return true;
-  });
+  const visibleTasks = tasks
+    .filter((t) => {
+      if (filter === 'active') return !t.done;
+      if (filter === 'done') return t.done;
+      return true;
+    })
+    .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
+    .sort((a, b) => {
+      if (sort === 'due') {
+        if (a.due === undefined && b.due === undefined) return 0;
+        if (a.due === undefined) return 1;
+        if (b.due === undefined) return -1;
+        return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+      }
+      if (sort === 'priority') {
+        const pa = a.priority === undefined ? 3 : PRIORITY_ORDER[a.priority];
+        const pb = b.priority === undefined ? 3 : PRIORITY_ORDER[b.priority];
+        return pa - pb;
+      }
+      return 0;
+    });
 
   return (
     <MantineProvider forceColorScheme={theme}>
@@ -313,6 +335,25 @@ export default function App() {
           >
             完了を消す
           </Button>
+        </Group>
+        <Group mb="md" gap="xs">
+          <TextInput
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="キーワードで絞り込み"
+            aria-label="検索"
+            style={{ flex: 1, minWidth: 160 }}
+          />
+          <NativeSelect
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortKey)}
+            aria-label="並び順"
+            data={[
+              { value: 'manual', label: '登録順' },
+              { value: 'due', label: '期限順' },
+              { value: 'priority', label: '優先度順' },
+            ]}
+          />
         </Group>
         <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {visibleTasks.map((task) => (
@@ -391,7 +432,7 @@ export default function App() {
                     <ActionIcon
                       variant="subtle"
                       onClick={() => moveTask(task.id, -1)}
-                      disabled={visibleTasks.indexOf(task) === 0}
+                      disabled={sort !== 'manual' || visibleTasks.indexOf(task) === 0}
                       aria-label={`${task.text} を上へ`}
                     >
                       ↑
@@ -399,7 +440,9 @@ export default function App() {
                     <ActionIcon
                       variant="subtle"
                       onClick={() => moveTask(task.id, 1)}
-                      disabled={visibleTasks.indexOf(task) === visibleTasks.length - 1}
+                      disabled={
+                        sort !== 'manual' || visibleTasks.indexOf(task) === visibleTasks.length - 1
+                      }
                       aria-label={`${task.text} を下へ`}
                     >
                       ↓

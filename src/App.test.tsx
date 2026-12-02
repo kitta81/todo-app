@@ -416,3 +416,57 @@ describe('カバレッジ補完', () => {
     expect(screen.queryByLabelText('タスクA の編集')).not.toBeInTheDocument();
   });
 });
+
+describe('検索とソート', () => {
+  it('キーワードで絞り込める', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '牛乳を買う');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '掃除する');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(screen.getByLabelText('検索'), '牛乳');
+    expect(screen.getByText('牛乳を買う')).toBeInTheDocument();
+    expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
+  });
+
+  it('期限順に並び替えられる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '遅いタスク');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2999-12-31' } });
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '早いタスク');
+    fireEvent.change(screen.getByLabelText('期限'), { target: { value: '2999-01-01' } });
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '期限なしタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(items[0]).toContain('早いタスク');
+    expect(items[1]).toContain('遅いタスク');
+    expect(items[2]).toContain('期限なしタスク');
+  });
+
+  it('優先度順に並び替えられる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '低優先タスク');
+    await user.selectOptions(screen.getByLabelText('優先度'), 'low');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '高優先タスク');
+    await user.selectOptions(screen.getByLabelText('優先度'), 'high');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '優先度なしタスク');
+    await user.selectOptions(screen.getByLabelText('優先度'), '');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.selectOptions(screen.getByLabelText('並び順'), 'priority');
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(items[0]).toContain('高優先タスク');
+    expect(items[1]).toContain('低優先タスク');
+    expect(items[2]).toContain('優先度なしタスク');
+  });
+});
