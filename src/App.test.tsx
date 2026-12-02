@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import type { Task } from './App';
@@ -316,5 +316,27 @@ describe('レビュー指摘への対応', () => {
     const editInput = screen.getByLabelText('タスクA の編集');
     fireEvent.keyDown(editInput, { key: 'Enter', isComposing: true });
     expect(screen.getByLabelText('タスクA の編集')).toBeInTheDocument();
+  });
+});
+
+describe('ダークモード', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('ボタンで切り替えでき、選択が保存される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'ダークモードに切り替え' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('todo-app-theme')).toBe('dark');
+    await user.click(screen.getByRole('button', { name: 'ライトモードに切り替え' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('保存済みのテーマが初期表示に反映される', () => {
+    localStorage.setItem('todo-app-theme', 'dark');
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });

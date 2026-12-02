@@ -31,6 +31,16 @@ function todayString(): string {
 export type Filter = 'all' | 'active' | 'done';
 
 export const STORAGE_KEY = 'todo-app-tasks';
+export const THEME_KEY = 'todo-app-theme';
+
+export type Theme = 'light' | 'dark';
+
+function loadTheme(): Theme {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') return saved;
+  if (typeof window.matchMedia !== 'function') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 function isTask(value: unknown): value is Task {
   if (typeof value !== 'object' || value === null) return false;
@@ -64,6 +74,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [filter, setFilter] = useState<Filter>('all');
+  const [theme, setTheme] = useState<Theme>(loadTheme);
   const [input, setInput] = useState<string>('');
   const [due, setDue] = useState<string>('');
   const [priority, setPriority] = useState<Priority | ''>('');
@@ -72,6 +83,15 @@ export default function App() {
   const [editDue, setEditDue] = useState<string>('');
   const [editPriority, setEditPriority] = useState<Priority | ''>('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // テーマの保存に失敗しても表示は切り替える
+    }
+  }, [theme]);
 
   const isFirstRender = useRef(true);
   useEffect(() => {
@@ -178,6 +198,14 @@ export default function App() {
   return (
     <main className="app">
       <h1>TODO</h1>
+      <button
+        type="button"
+        className="theme-toggle"
+        onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
+      >
+        {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
+      </button>
       <form onSubmit={addTask}>
         <input
           ref={inputRef}
