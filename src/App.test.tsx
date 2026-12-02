@@ -722,3 +722,25 @@ describe('nextDueDate の計算', () => {
     expect(nextDueDate('2026-01-31', 'monthly', '2026-01-01')).toBe('2026-03-03');
   });
 });
+
+describe('ドラッグ＆ドロップ並び替え', () => {
+  it('ドラッグして別のタスクの上にドロップすると順序が変わる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, 'タスクA');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, 'タスクB');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, 'タスクC');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    const items = screen.getAllByRole('listitem');
+    fireEvent.dragStart(items[2]);
+    fireEvent.dragOver(items[0]);
+    fireEvent.drop(items[0]);
+    const after = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(after[0]).toContain('タスクC');
+    expect(after[1]).toContain('タスクA');
+    expect(after[2]).toContain('タスクB');
+  });
+});
