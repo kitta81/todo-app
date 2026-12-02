@@ -199,10 +199,16 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
   const activeTasks = tasks.filter((t) => !t.done);
   const byPriority: Record<Priority, number> = { high: 0, medium: 0, low: 0 };
   let noPriority = 0;
+  let overdue = 0;
+  let dueToday = 0;
+  let dueTomorrow = 0;
   const tagCounts = new Map<string, number>();
   for (const t of activeTasks) {
     if (t.priority) byPriority[t.priority] += 1;
     else noPriority += 1;
+    if (t.due !== undefined && t.due < today) overdue += 1;
+    if (t.due === today) dueToday += 1;
+    if (t.due === tomorrow) dueTomorrow += 1;
     for (const tag of t.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   }
   return {
@@ -210,9 +216,9 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     done,
     active: activeTasks.length,
     completionRate: total === 0 ? 0 : Math.round((done / total) * 100),
-    overdue: activeTasks.filter((t) => t.due !== undefined && t.due < today).length,
-    dueToday: activeTasks.filter((t) => t.due === today).length,
-    dueTomorrow: activeTasks.filter((t) => t.due === tomorrow).length,
+    overdue,
+    dueToday,
+    dueTomorrow,
     byPriority,
     noPriority,
     byTag: [...tagCounts.entries()]
@@ -488,7 +494,8 @@ export default function App() {
   const dueTodayCount = tasks.filter(isDueToday).length;
   const dueTomorrowCount = tasks.filter(isDueTomorrow).length;
   const completedCount = tasks.length - remaining;
-  const stats = computeTaskStats(tasks, today, tomorrow);
+  // 統計はパネル表示中のみ計算する
+  const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
   const visibleTasks = tasks
     .filter((t) => {
       if (filter === 'active') return !t.done;
@@ -651,7 +658,7 @@ export default function App() {
             {importError}
           </Text>
         )}
-        {showStats && (
+        {showStats && stats && (
           <Paper withBorder p="sm" radius="md" mt="sm" role="region" aria-label="統計情報">
             <Stack gap={4}>
               <Text size="sm">
