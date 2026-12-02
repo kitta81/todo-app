@@ -456,13 +456,13 @@ export default function App() {
               value={due}
               onChange={(e) => setDue(e.target.value)}
               aria-label="期限"
-              style={{ flex: '1 1 150px' }}
+              style={{ flex: '1 0 150px' }}
             />
             <NativeSelect
               value={priority}
               onChange={(e) => setPriority(e.target.value as Priority | '')}
               aria-label="優先度"
-              style={{ flex: '1 1 130px' }}
+              style={{ flex: '1 0 130px' }}
               data={[
                 { value: '', label: '優先度なし' },
                 ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
@@ -472,7 +472,7 @@ export default function App() {
               value={repeat}
               onChange={(e) => setRepeat(e.target.value as Repeat | '')}
               aria-label="繰り返し"
-              style={{ flex: '1 1 130px' }}
+              style={{ flex: '1 0 130px' }}
               data={[
                 { value: '', label: '繰り返しなし' },
                 ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
@@ -483,7 +483,7 @@ export default function App() {
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="タグ（カンマ区切り）"
               aria-label="タグ"
-              style={{ flex: '1 1 160px' }}
+              style={{ flex: '1 0 160px' }}
             />
             <Button type="submit">追加</Button>
           </Group>
@@ -624,64 +624,73 @@ export default function App() {
                     aria-label={`${task.text} を完了にする`}
                   />
                   {editingId === task.id ? (
-                    <Group gap="xs" wrap="wrap" style={{ flex: 1 }}>
-                    <TextInput
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
-                        if (e.key === 'Enter') saveEdit(task.id);
-                        if (e.key === 'Escape') setEditingId(null);
-                      }}
-                      aria-label={`${task.text} の編集`}
-                      autoFocus
-                      style={{ flex: '1 1 180px' }}
-                    />
-                    <TextInput
-                      type="date"
-                      value={editDue}
-                      onChange={(e) => setEditDue(e.target.value)}
-                      aria-label={`${task.text} の期限の編集`}
-                    />
-                    <NativeSelect
-                      value={editPriority}
-                      onChange={(e) => setEditPriority(e.target.value as Priority | '')}
-                      aria-label={`${task.text} の優先度の編集`}
-                      data={[
-                        { value: '', label: '優先度なし' },
-                        ...PRIORITIES.map((p) => ({
-                          value: p.key,
-                          label: `優先度：${p.label}`,
-                        })),
-                      ]}
-                    />
-                    <NativeSelect
-                      value={editRepeat}
-                      onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
-                      aria-label={`${task.text} の繰り返しの編集`}
-                      data={[
-                        { value: '', label: '繰り返しなし' },
-                        ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
-                      ]}
-                    />
-                    <TextInput
-                      value={editTags}
-                      onChange={(e) => setEditTags(e.target.value)}
-                      aria-label={`${task.text} のタグの編集`}
-                      placeholder="タグ（カンマ区切り）"
-                    />
-                    <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
-                      保存
-                    </Button>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="default"
-                        onClick={() => setEditingId(null)}
-                      >
-                        キャンセル
-                      </Button>
-                    </Group>
+                    <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+                      <TextInput
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing) return;
+                          if (e.key === 'Enter') saveEdit(task.id);
+                          if (e.key === 'Escape') setEditingId(null);
+                        }}
+                        aria-label={`${task.text} の編集`}
+                        autoFocus
+                      />
+                      <Group gap="xs" wrap="wrap">
+                        <TextInput
+                          type="date"
+                          value={editDue}
+                          onChange={(e) => setEditDue(e.target.value)}
+                          aria-label={`${task.text} の期限の編集`}
+                          style={{ flex: '1 0 150px' }}
+                        />
+                        <NativeSelect
+                          value={editPriority}
+                          onChange={(e) => setEditPriority(e.target.value as Priority | '')}
+                          aria-label={`${task.text} の優先度の編集`}
+                          style={{ flex: '1 0 130px' }}
+                          data={[
+                            { value: '', label: '優先度なし' },
+                            ...PRIORITIES.map((p) => ({
+                              value: p.key,
+                              label: `優先度：${p.label}`,
+                            })),
+                          ]}
+                        />
+                      </Group>
+                      <Group gap="xs" wrap="wrap">
+                        <NativeSelect
+                          value={editRepeat}
+                          onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
+                          aria-label={`${task.text} の繰り返しの編集`}
+                          style={{ flex: '1 0 130px' }}
+                          data={[
+                            { value: '', label: '繰り返しなし' },
+                            ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
+                          ]}
+                        />
+                        <TextInput
+                          value={editTags}
+                          onChange={(e) => setEditTags(e.target.value)}
+                          aria-label={`${task.text} のタグの編集`}
+                          placeholder="タグ（カンマ区切り）"
+                          style={{ flex: '1 0 150px' }}
+                        />
+                      </Group>
+                      <Group gap="xs">
+                        <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
+                          保存
+                        </Button>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="default"
+                          onClick={() => setEditingId(null)}
+                        >
+                          キャンセル
+                        </Button>
+                      </Group>
+                    </Stack>
                   ) : (
                     <>
                     <Text
