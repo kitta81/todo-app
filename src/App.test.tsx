@@ -62,6 +62,7 @@ describe('フィルタと一括削除', () => {
     await user.type(input, 'タスクA');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, 'タスクB');
+    await user.type(screen.getByLabelText('タグ'), '買い物');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByLabelText('タスクA を完了にする'));
   };
@@ -824,7 +825,7 @@ describe('統計集計', () => {
       { id: '1', text: 'a', done: true, priority: 'high', tags: ['x'] },
       { id: '2', text: 'b', done: false, due: '2026-12-02', priority: 'high', tags: ['x', 'y'] },
       { id: '3', text: 'c', done: false, due: '2026-12-03', priority: 'low', tags: ['y'] },
-      { id: '4', text: 'd', done: false, due: '2026-12-04' },
+      { id: '4', text: 'd', done: false, due: '2026-12-04', tags: ['w'] },
     ];
     const s = computeTaskStats(tasks, today, tomorrow);
     expect(s.total).toBe(4);
@@ -838,6 +839,7 @@ describe('統計集計', () => {
     expect(s.noPriority).toBe(1);
     expect(s.byTag).toEqual([
       { tag: 'y', count: 2 },
+      { tag: 'w', count: 1 },
       { tag: 'x', count: 1 },
     ]);
   });
@@ -851,6 +853,7 @@ describe('統計表示', () => {
     await user.type(input, 'タスクA');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, 'タスクB');
+    await user.type(screen.getByLabelText('タグ'), '買い物');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByLabelText('タスクA を完了にする'));
     expect(screen.queryByLabelText('統計情報')).not.toBeInTheDocument();
@@ -858,6 +861,7 @@ describe('統計表示', () => {
     const panel = screen.getByLabelText('統計情報');
     expect(panel).toHaveTextContent('合計 2 件');
     expect(panel).toHaveTextContent('完了率 50%');
+    expect(panel).toHaveTextContent('#買い物 1 件');
     await user.click(screen.getByLabelText('統計を表示'));
     expect(screen.queryByLabelText('統計情報')).not.toBeInTheDocument();
   });
