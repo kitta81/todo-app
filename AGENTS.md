@@ -35,6 +35,7 @@
 - 機能追加: [docs/skills/feature-development.md](docs/skills/feature-development.md)
 - レビュー対応: [docs/skills/review-response.md](docs/skills/review-response.md)
 - リリース: [docs/skills/release.md](docs/skills/release.md)
+- 振り返り: [docs/skills/retrospective.md](docs/skills/retrospective.md)
 
 ## コーディング規約
 
@@ -81,6 +82,15 @@
 - レビュー指摘（Gemini Code Assist を含む）には、全件コメントで返信し、resolve する。必要に応じて修正も行う
 - 指摘が正しいかどうかは鵜呑みにせず、CI結果・ローカル実行・公式情報などの証拠で判断する。AIレビューにはもっともらしい誤検知も混ざる
 - 手順の詳細は [docs/skills/review-response.md](docs/skills/review-response.md) を参照
+
+## タスク完了時の振り返り
+
+- 各タスク（PR単位）の完了時に、実施者（Muse）は振り返りを行う。マージ前の仕上げとして行うのが基本
+- 観点: 手順書の不足・誤り／ツールの癖や環境固有の注意点／レビュー誤検知のパターン／テストの穴／想定外の失敗とその対処／うまくいった進め方
+- 学びがあれば AGENTS.md / `docs/skills/` を更新して還元する。小さな改善は同じPRに含めてよい。大きな変更は別Issue/PRにする
+- 1回限りの事象はルール化しない。再発しそうなものだけを残す
+- 振り返りの結果（学びがなかった場合もその旨）は、PR本文か Issueコメントに短く残す
+- 手順の詳細は [docs/skills/retrospective.md](docs/skills/retrospective.md) を参照
 
 ## リリース方針
 
