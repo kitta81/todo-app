@@ -23,7 +23,7 @@ export function loadTasks(): Task[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isTask);
+    return (parsed as unknown[]).filter(isTask);
   } catch {
     return [];
   }
@@ -41,7 +41,12 @@ export default function App() {
   const [input, setInput] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const isFirstRender = useRef(true);
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
     } catch {

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from './App';
+import type { Task } from './App';
 
 beforeEach(() => {
   localStorage.clear();
@@ -115,7 +116,7 @@ describe('localStorage への永続化', () => {
     const first = render(<App />);
     await user.type(screen.getByLabelText('やること'), '保存されるタスク');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    const saved = JSON.parse(localStorage.getItem('todo-app-tasks') ?? '[]') as { text: string }[];
+    const saved = JSON.parse(localStorage.getItem('todo-app-tasks') ?? '[]') as Task[];
     expect(saved).toHaveLength(1);
     expect(saved[0].text).toBe('保存されるタスク');
     first.unmount();
