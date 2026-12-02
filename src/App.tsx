@@ -228,6 +228,7 @@ export default function App() {
           if (filter === 'done') return t.done;
           return true;
         })
+        .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
         .map((t) => t.id);
       const visibleIndex = visibleIds.indexOf(id);
       const neighborId = visibleIds[visibleIndex + direction];
@@ -254,6 +255,7 @@ export default function App() {
     })
     .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
     .sort((a, b) => {
+      if (sort === 'manual') return 0;
       if (sort === 'due') {
         if (a.due === undefined && b.due === undefined) return 0;
         if (a.due === undefined) return 1;

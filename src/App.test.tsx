@@ -470,3 +470,22 @@ describe('検索とソート', () => {
     expect(items[2]).toContain('優先度なしタスク');
   });
 });
+
+describe('検索中の並び替え（レビュー指摘への対応）', () => {
+  it('検索で絞り込んでいる状態でも表示上の隣と入れ替わる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '対象A');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '無関係');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '対象B');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(screen.getByLabelText('検索'), '対象');
+    await user.click(screen.getByRole('button', { name: '対象B を上へ' }));
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(items[0]).toContain('対象B');
+    expect(items[1]).toContain('対象A');
+  });
+});
