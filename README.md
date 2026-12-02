@@ -11,7 +11,14 @@ React + Vite + TypeScript で作ったシンプルなTODOアプリ。タスク�
 - `npm test` — テスト（Vitest + React Testing Library）
 - `npm run test:coverage` — カバレッジ付きテスト
 - `npm run build` — ビルド（`dist/` に出力）
+- `npm run test:e2e` — E2Eテスト（Playwright、要ブラウザ）
+
+## 機能
+- タスクの追加・完了・削除、フィルタ（すべて／未完了／完了済み）、完了の一括削除
+- タスクの編集と並び替え、期限と優先度（期限切れ表示つき）
+- localStorage への自動保存、ダークモード、PWA（ホーム画面に追加可能）
 
 ## CI/CD
-- PR 作成時：GitHub Actions（CI）が型チェック・カバレッジ付きテスト・ビルドを実行し、カバレッジレポートをアーティファクトに保存
-- main へのマージ時：GitHub Pages へ自動デプロイ
+- PR 作成時：GitHub Actions（CI）が型チェック・Lint・カバレッジ付きテスト・ビルド・E2Eテストを実行し、カバレッジレポートをアーティファクトに保存
+- PR 作成時：プレビュー環境が自動で用意され、確認用URLがPRにコメントされる
+- main へのマージ時：GitHub Pages（gh-pages ブランチ）へ自動デプロイ
