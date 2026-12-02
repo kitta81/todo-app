@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from './App';
@@ -236,5 +236,36 @@ describe('編集のキー操作とダブルクリック', () => {
     const items = screen.getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('タスクB');
     expect(items[1]).toHaveTextContent('タスクA');
+  });
+});
+
+describe('レビュー指摘への対応', () => {
+  it('フィルタ適用中でも表示上の隣と入れ替わる', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([
+        { id: 'a', text: 'タスクA', done: false },
+        { id: 'b', text: 'タスクB', done: true },
+        { id: 'c', text: 'タスクC', done: false },
+      ]),
+    );
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: '未完了' }));
+    await user.click(screen.getByRole('button', { name: 'タスクC を上へ' }));
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('タスクC');
+    expect(items[1]).toHaveTextContent('タスクA');
+  });
+
+  it('IME入力中のEnterでは保存されない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), 'タスクA');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: 'タスクA を編集' }));
+    const editInput = screen.getByLabelText('タスクA の編集');
+    fireEvent.keyDown(editInput, { key: 'Enter', isComposing: true });
+    expect(screen.getByLabelText('タスクA の編集')).toBeInTheDocument();
   });
 });

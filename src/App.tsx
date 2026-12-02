@@ -88,9 +88,16 @@ export default function App() {
 
   const moveTask = (id: string, direction: -1 | 1) => {
     setTasks((prev) => {
+      const visibleIds = prev.filter((t) => {
+        if (filter === 'active') return !t.done;
+        if (filter === 'done') return t.done;
+        return true;
+      }).map((t) => t.id);
+      const visibleIndex = visibleIds.indexOf(id);
+      const neighborId = visibleIds[visibleIndex + direction];
+      if (visibleIndex < 0 || neighborId === undefined) return prev;
       const index = prev.findIndex((t) => t.id === id);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= prev.length) return prev;
+      const target = prev.findIndex((t) => t.id === neighborId);
       const next = [...prev];
       [next[index], next[target]] = [next[target], next[index]];
       return next;
@@ -158,6 +165,7 @@ export default function App() {
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;
                     if (e.key === 'Enter') saveEdit(task.id);
                     if (e.key === 'Escape') setEditingId(null);
                   }}
