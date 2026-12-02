@@ -30,6 +30,7 @@ export interface Task {
   done: boolean;
   due?: string;
   priority?: Priority;
+  tags?: string[];
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -80,10 +81,16 @@ function isTask(value: unknown): value is Task {
   }
   if (v.due !== undefined && typeof v.due !== 'string') return false;
   if (v.priority !== undefined && !isPriority(v.priority)) return false;
+  if (
+    v.tags !== undefined &&
+    (!Array.isArray(v.tags) || v.tags.some((t) => typeof t !== 'string'))
+  ) {
+    return false;
+  }
   return true;
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface TaskStorage {
   version: number;
@@ -100,12 +107,14 @@ export function parseTasksJson(raw: string): Task[] | null {
     }
     if (typeof parsed === 'object' && parsed !== null) {
       const data = parsed as Partial<TaskStorage>;
-      // バージョンを上げるときは、ここに旧バージョンからの移行処理を追加すること。
-      // 未知の（未来の）バージョンは意味が保証できないため読み込まない。
-      if (data.version === SCHEMA_VERSION && Array.isArray(data.tasks)) {
-        return (data.tasks as unknown[]).filter(isTask);
+      if (Array.isArray(data.tasks)) {
+        const tasks = (data.tasks as unknown[]).filter(isTask);
+        if (data.version === SCHEMA_VERSION) return tasks;
+        // v1 → v2 の移行: タグは任意項目のため、検証済みタスクをそのまま引き継ぐ
+        if (data.version === 1) return tasks;
       }
     }
+    // 未知の（未来の）バージョンは意味が保証できないため読み込まない
     return null;
   } catch {
     return null;
@@ -128,6 +137,10 @@ export function serializeTasks(tasks: Task[]): string {
   return JSON.stringify(data, null, 2);
 }
 
+export function parseTags(input: string): string[] {
+  return [...new Set(input.split(/[,、，]/).map((t) => t.trim()).filter((t) => t !== ''))];
+}
+
 export function saveTasks(tasks: Task[]): void {
   const data: TaskStorage = { version: SCHEMA_VERSION, tasks };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -148,6 +161,8 @@ export default function App() {
   const [input, setInput] = useState<string>('');
   const [due, setDue] = useState<string>('');
   const [priority, setPriority] = useState<Priority | ''>('');
+  const [tagsInput, setTagsInput] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
 
@@ -189,6 +204,7 @@ export default function App() {
   const [editText, setEditText] = useState<string>('');
   const [editDue, setEditDue] = useState<string>('');
   const [editPriority, setEditPriority] = useState<Priority | ''>('');
+  const [editTags, setEditTags] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -226,11 +242,13 @@ export default function App() {
         done: false,
         ...(due ? { due } : {}),
         ...(priority ? { priority } : {}),
+        ...(parseTags(tagsInput).length > 0 ? { tags: parseTags(tagsInput) } : {}),
       },
     ]);
     setInput('');
     setDue('');
     setPriority('');
+    setTagsInput('');
     inputRef.current?.focus();
   };
 
@@ -249,6 +267,7 @@ export default function App() {
     setEditText(task.text);
     setEditDue(task.due ?? '');
     setEditPriority(task.priority ?? '');
+    setEditTags((task.tags ?? []).join(', '));
   };
 
   const saveEdit = (id: string) => {
@@ -263,6 +282,9 @@ export default function App() {
                 text,
                 ...(editDue ? { due: editDue } : { due: undefined }),
                 ...(editPriority ? { priority: editPriority } : { priority: undefined }),
+                ...(parseTags(editTags).length > 0
+                  ? { tags: parseTags(editTags) }
+                  : { tags: undefined }),
               }
             : t,
         ),
@@ -296,6 +318,7 @@ export default function App() {
           return true;
         })
         .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
+        .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
         .map((t) => t.id);
       const visibleIndex = visibleIds.indexOf(id);
       const neighborId = visibleIds[visibleIndex + direction];
@@ -313,6 +336,7 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => !t.done));
   };
 
+  const allTags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
   const remaining = tasks.filter((t) => !t.done).length;
   const overdueCount = tasks.filter(isOverdue).length;
   const dueTodayCount = tasks.filter(isDueToday).length;
@@ -325,6 +349,7 @@ export default function App() {
       return true;
     })
     .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
+    .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
     .sort((a, b) => {
       if (sort === 'manual') return 0;
       if (sort === 'due') {
@@ -378,6 +403,12 @@ export default function App() {
                 { value: '', label: '優先度なし' },
                 ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
               ]}
+            />
+            <TextInput
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="タグ（カンマ区切り）"
+              aria-label="タグ"
             />
             <Button type="submit">追加</Button>
           </Group>
@@ -470,6 +501,20 @@ export default function App() {
             aria-label="検索"
             style={{ flex: 1, minWidth: 160 }}
           />
+          {(allTags.length > 0 || tagFilter !== '') && (
+            <NativeSelect
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+              aria-label="タグで絞り込み"
+              data={[
+                { value: '', label: 'タグ：すべて' },
+                ...(tagFilter !== '' && !allTags.includes(tagFilter)
+                  ? [...allTags, tagFilter]
+                  : allTags
+                ).map((tag) => ({ value: tag, label: `タグ：${tag}` })),
+              ]}
+            />
+          )}
           <NativeSelect
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
@@ -522,6 +567,12 @@ export default function App() {
                         })),
                       ]}
                     />
+                    <TextInput
+                      value={editTags}
+                      onChange={(e) => setEditTags(e.target.value)}
+                      aria-label={`${task.text} のタグの編集`}
+                      placeholder="タグ（カンマ区切り）"
+                    />
                     <Button type="button" size="xs" onClick={() => saveEdit(task.id)}>
                       保存
                     </Button>
@@ -558,6 +609,11 @@ export default function App() {
                         優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
                       </Badge>
                     )}
+                    {(task.tags ?? []).map((tag) => (
+                      <Badge key={tag} color="gray" variant="outline">
+                        #{tag}
+                      </Badge>
+                    ))}
                     <ActionIcon
                       variant="subtle"
                       onClick={() => moveTask(task.id, -1)}

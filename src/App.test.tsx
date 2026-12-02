@@ -120,7 +120,7 @@ describe('localStorage への永続化', () => {
       version: number;
       tasks: Task[];
     };
-    expect(saved.version).toBe(1);
+    expect(saved.version).toBe(2);
     expect(saved.tasks).toHaveLength(1);
     expect(saved.tasks[0].text).toBe('保存されるタスク');
     first.unmount();
@@ -587,5 +587,98 @@ describe('エクスポートとインポート', () => {
     const file = new File(['{"foo": 1}'], 'bad.json', { type: 'application/json' });
     await user.upload(screen.getByLabelText('インポート'), file);
     expect(await screen.findByText('ファイルの形式が正しくありません')).toBeInTheDocument();
+  });
+});
+
+describe('タグ', () => {
+  it('タグを付けて追加でき、バッジが表示される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), 'タグ付きタスク');
+    await user.type(screen.getByLabelText('タグ'), '仕事, 家事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('#仕事')).toBeInTheDocument();
+    expect(screen.getByText('#家事')).toBeInTheDocument();
+  });
+
+  it('タグで絞り込める', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '仕事タスク');
+    await user.type(screen.getByLabelText('タグ'), '仕事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '家事タスク');
+    await user.type(screen.getByLabelText('タグ'), '家事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.selectOptions(screen.getByLabelText('タグで絞り込み'), '仕事');
+    expect(screen.getByText('仕事タスク')).toBeInTheDocument();
+    expect(screen.queryByText('家事タスク')).not.toBeInTheDocument();
+  });
+
+  it('バージョン1形式のデータも移行して読み込める', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 1,
+        tasks: [{ id: 'a', text: '旧形式タスク', done: false }],
+      }),
+    );
+    render(<App />);
+    expect(screen.getByText('旧形式タスク')).toBeInTheDocument();
+  });
+});
+
+describe('タグの追加対応（レビュー指摘とカバレッジ）', () => {
+  it('全角カンマと読点でも区切れて、重複は除かれる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '区切りテスト');
+    await user.type(screen.getByLabelText('タグ'), '仕事，家事、仕事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('#仕事')).toBeInTheDocument();
+    expect(screen.getByText('#家事')).toBeInTheDocument();
+    expect(screen.getAllByText('#仕事')).toHaveLength(1);
+  });
+
+  it('タグを編集できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '編集タグタスク');
+    await user.type(screen.getByLabelText('タグ'), '仕事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: '編集タグタスク を編集' }));
+    const tagsInput = screen.getByLabelText('編集タグタスク のタグの編集');
+    await user.clear(tagsInput);
+    await user.type(tagsInput, '家事');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByText('#家事')).toBeInTheDocument();
+    expect(screen.queryByText('#仕事')).not.toBeInTheDocument();
+  });
+
+  it('絞り込み中のタグが消えてもセレクトが残り、解除できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '唯一のタグタスク');
+    await user.type(screen.getByLabelText('タグ'), '仕事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.selectOptions(screen.getByLabelText('タグで絞り込み'), '仕事');
+    await user.click(screen.getByLabelText('唯一のタグタスク を削除'));
+    const select = screen.getByLabelText('タグで絞り込み');
+    expect(select).toBeInTheDocument();
+    await user.selectOptions(select, '');
+    expect(screen.queryByText('唯一のタグタスク')).not.toBeInTheDocument();
+  });
+
+  it('タグの形式が違うデータは取り込まない', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 2,
+        tasks: [{ id: 'a', text: '不正タグタスク', done: false, tags: [1, 2] }],
+      }),
+    );
+    render(<App />);
+    expect(screen.queryByText('不正タグタスク')).not.toBeInTheDocument();
   });
 });
