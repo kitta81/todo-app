@@ -759,15 +759,17 @@ describe('ドラッグ＆ドロップ並び替え', () => {
 });
 
 describe('キーボードショートカット', () => {
-  it('n キーで新規タスク入力欄にフォーカスが移る', () => {
+  it('n キーで新規タスク入力欄にフォーカスが移る', async () => {
+    const user = userEvent.setup();
     render(<App />);
-    fireEvent.keyDown(document.body, { key: 'n' });
+    await user.keyboard('n');
     expect(screen.getByLabelText('やること')).toHaveFocus();
   });
 
-  it('/ キーで検索欄にフォーカスが移る', () => {
+  it('/ キーで検索欄にフォーカスが移る', async () => {
+    const user = userEvent.setup();
     render(<App />);
-    fireEvent.keyDown(document.body, { key: '/' });
+    await user.keyboard('/');
     expect(screen.getByLabelText('検索')).toHaveFocus();
   });
 
@@ -776,16 +778,17 @@ describe('キーボードショートカット', () => {
     render(<App />);
     const search = screen.getByLabelText('検索');
     await user.click(search);
-    fireEvent.keyDown(search, { key: 'n' });
+    await user.keyboard('n');
     expect(search).toHaveFocus();
     expect(screen.getByLabelText('やること')).not.toHaveFocus();
   });
 
-  it('? キーでショートカット一覧が表示・非表示になる', () => {
+  it('? キーでショートカット一覧が表示・非表示になる', async () => {
+    const user = userEvent.setup();
     render(<App />);
-    fireEvent.keyDown(document.body, { key: '?' });
+    await user.keyboard('?');
     expect(screen.getByLabelText('キーボードショートカット一覧')).toBeInTheDocument();
-    fireEvent.keyDown(document.body, { key: '?' });
+    await user.keyboard('?');
     expect(screen.queryByLabelText('キーボードショートカット一覧')).not.toBeInTheDocument();
   });
 
@@ -797,9 +800,10 @@ describe('キーボードショートカット', () => {
     expect(screen.getByText(/新規タスクの入力欄へ移動/)).toBeInTheDocument();
   });
 
-  it('Ctrl 併用時は発火しない', () => {
+  it('Ctrl 併用時は発火しない', async () => {
+    const user = userEvent.setup();
     render(<App />);
-    fireEvent.keyDown(document.body, { key: 'n', ctrlKey: true });
+    await user.keyboard('{Control>}n{/Control}');
     expect(screen.getByLabelText('やること')).not.toHaveFocus();
   });
 });
