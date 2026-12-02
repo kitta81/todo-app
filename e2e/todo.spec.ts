@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 
 test('タスクを追加して完了にできる', async ({ page }) => {
   await page.getByLabel('やること').fill('E2Eタスク');
-  await page.getByRole('button', { name: '追加' }).click();
+  await page.getByRole('button', { name: '追加', exact: true }).click();
   await expect(page.getByText('E2Eタスク')).toBeVisible();
   await expect(page.getByText('残り 1 件')).toBeVisible();
   await page.getByLabel('E2Eタスク を完了にする', { exact: true }).check();
@@ -15,9 +15,9 @@ test('タスクを追加して完了にできる', async ({ page }) => {
 
 test('フィルタで絞り込める', async ({ page }) => {
   await page.getByLabel('やること').fill('未完了タスク');
-  await page.getByRole('button', { name: '追加' }).click();
+  await page.getByRole('button', { name: '追加', exact: true }).click();
   await page.getByLabel('やること').fill('完了タスク');
-  await page.getByRole('button', { name: '追加' }).click();
+  await page.getByRole('button', { name: '追加', exact: true }).click();
   await page.getByLabel('完了タスク を完了にする', { exact: true }).check();
   await page.getByRole('button', { name: '未完了', exact: true }).click();
   await expect(page.getByText('未完了タスク', { exact: true })).toBeVisible();
@@ -26,7 +26,7 @@ test('フィルタで絞り込める', async ({ page }) => {
 
 test('再読み込みしてもタスクが残る', async ({ page }) => {
   await page.getByLabel('やること').fill('残るタスク');
-  await page.getByRole('button', { name: '追加' }).click();
+  await page.getByRole('button', { name: '追加', exact: true }).click();
   await expect(page.getByText('残るタスク')).toBeVisible();
   await page.reload();
   await expect(page.getByText('残るタスク')).toBeVisible();
