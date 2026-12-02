@@ -1355,3 +1355,40 @@ describe('ピン留めと並び替えの境界', () => {
     expect(order[2]).toContain('タスクC');
   });
 });
+
+describe('今日のタスク絞り込み', () => {
+  const fmt = (d: Date): string =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  it('期限切れと今日が期限の未完了タスクだけが残る', async () => {
+    const user = userEvent.setup();
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const tomorrowD = new Date(now);
+    tomorrowD.setDate(now.getDate() + 1);
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 4,
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+        tasks: [
+          { id: '1', text: '期限切れタスク', done: false, due: fmt(yesterday) },
+          { id: '2', text: '今日が期限のタスク', done: false, due: fmt(now) },
+          { id: '3', text: '明日のタスク', done: false, due: fmt(tomorrowD) },
+          { id: '4', text: '期限なしタスク', done: false },
+          { id: '5', text: '完了済みの当日タスク', done: true, due: fmt(now) },
+        ],
+      }),
+    );
+    render(<App />);
+    await user.click(screen.getByLabelText('今日のタスクのみ表示'));
+    expect(screen.getByText('期限切れタスク')).toBeInTheDocument();
+    expect(screen.getByText('今日が期限のタスク')).toBeInTheDocument();
+    expect(screen.queryByText('明日のタスク')).not.toBeInTheDocument();
+    expect(screen.queryByText('期限なしタスク')).not.toBeInTheDocument();
+    expect(screen.queryByText('完了済みの当日タスク')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('今日のタスクのみ表示'));
+    expect(screen.getByText('明日のタスク')).toBeInTheDocument();
+  });
+});
