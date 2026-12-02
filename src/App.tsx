@@ -331,6 +331,7 @@ export default function App() {
   const [renaming, setRenaming] = useState(false);
   const [renameInput, setRenameInput] = useState<string>('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [todayOnly, setTodayOnly] = useState(false);
   const [query, setQuery] = useState<string>('');
   const [sort, setSort] = useState<SortKey>('manual');
   const [theme, setTheme] = useState<Theme>(loadTheme);
@@ -639,11 +640,16 @@ export default function App() {
   const isDueTomorrow = (task: Task): boolean =>
     task.due !== undefined && !task.done && task.due === tomorrow;
 
+  // 「今日のタスク」: 期限切れを含む、今日以前が期限の未完了タスク
+  const isTodayTask = (task: Task): boolean =>
+    !task.done && task.due !== undefined && task.due <= today;
+
   const moveTask = (id: string, direction: -1 | 1) => {
     setUndoSnapshot(null);
     setTasks((prev) => {
       const visibleIds = prev
         .filter(inActiveList)
+        .filter((t) => !todayOnly || isTodayTask(t))
         .filter((t) => {
           if (filter === 'active') return !t.done;
           if (filter === 'done') return t.done;
@@ -731,6 +737,7 @@ export default function App() {
   const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
   const visibleTasks = tasks
     .filter(inActiveList)
+    .filter((t) => !todayOnly || isTodayTask(t))
     .filter((t) => {
       if (filter === 'active') return !t.done;
       if (filter === 'done') return t.done;
@@ -1032,6 +1039,15 @@ export default function App() {
               {f.label}
             </Button>
           ))}
+          <Button
+            type="button"
+            size="sm"
+            variant={todayOnly ? 'filled' : 'default'}
+            aria-pressed={todayOnly}
+            onClick={() => setTodayOnly((prev) => !prev)}
+          >
+            今日のタスク
+          </Button>
           <Button
             type="button"
             size="sm"
