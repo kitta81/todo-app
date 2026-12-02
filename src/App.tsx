@@ -77,6 +77,7 @@ export interface Task {
   subtasks?: Subtask[];
   // 所属リスト。undefined はデフォルトリストを表す
   listId?: string;
+  pinned?: boolean;
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -147,6 +148,7 @@ function isTask(value: unknown): value is Task {
     return false;
   }
   if (v.listId !== undefined && typeof v.listId !== 'string') return false;
+  if (v.pinned !== undefined && typeof v.pinned !== 'boolean') return false;
   return true;
 }
 
@@ -524,6 +526,11 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const togglePin = (id: string) => {
+    setUndoSnapshot(null);
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)));
+  };
+
   const toggleSubtasksOpen = (id: string) => {
     setExpandedSubtasks((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -715,6 +722,9 @@ export default function App() {
     .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
     .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
     .sort((a, b) => {
+      // ピン留めしたタスクは並び順によらず先頭側に表示する
+      const pinDiff = Number(b.pinned ?? false) - Number(a.pinned ?? false);
+      if (pinDiff !== 0) return pinDiff;
       if (sort === 'manual') return 0;
       if (sort === 'due') {
         if (a.due === undefined && b.due === undefined) return 0;
@@ -1175,6 +1185,19 @@ export default function App() {
                         {task.text}
                       </Text>
                       <Group gap="xs" wrap="nowrap">
+                        <ActionIcon
+                          variant={task.pinned ? 'filled' : 'subtle'}
+                          size="lg"
+                          onClick={() => togglePin(task.id)}
+                          aria-label={
+                            task.pinned
+                              ? `${task.text} のピン留めを外す`
+                              : `${task.text} をピン留め`
+                          }
+                          aria-pressed={task.pinned ?? false}
+                        >
+                          📌
+                        </ActionIcon>
                         <ActionIcon
                           variant="subtle"
                           size="lg"

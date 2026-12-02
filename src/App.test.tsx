@@ -1266,3 +1266,50 @@ describe('複数リストの読み込み補足', () => {
     ]);
   });
 });
+
+describe('ピン留め', () => {
+  it('ピン留めしたタスクが先頭に表示され、解除すると戻る', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, 'タスクA');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, 'タスクB');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    const order = () =>
+      screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(order()[0]).toContain('タスクA');
+    await user.click(screen.getByLabelText('タスクB をピン留め'));
+    expect(order()[0]).toContain('タスクB');
+    await user.click(screen.getByLabelText('タスクB のピン留めを外す'));
+    expect(order()[0]).toContain('タスクA');
+  });
+
+  it('ピン留めは期限順でも先頭に表示される', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 4,
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+        tasks: [
+          { id: 'a', text: '期限が早い', done: false, due: '2026-12-01' },
+          { id: 'b', text: 'ピン留めタスク', done: false, due: '2026-12-20', pinned: true },
+        ],
+      }),
+    );
+    render(<App />);
+    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    const items = screen.getAllByRole('listitem');
+    expect(items[0].textContent).toContain('ピン留めタスク');
+  });
+
+  it('pinned の型が不正なタスクは除外される', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      lists: [{ id: 'inbox', name: 'デフォルト' }],
+      tasks: [{ id: 'a', text: 'x', done: false, pinned: 'yes' }],
+    });
+    expect(parseStorageJson(raw)?.tasks).toEqual([]);
+  });
+});
