@@ -1313,3 +1313,45 @@ describe('ピン留め', () => {
     expect(parseStorageJson(raw)?.tasks).toEqual([]);
   });
 });
+
+describe('ピン留めと並び替えの境界', () => {
+  const seed = () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 4,
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+        tasks: [
+          { id: 'a', text: 'タスクA', done: false, pinned: true },
+          { id: 'b', text: 'タスクB', done: false },
+          { id: 'c', text: 'タスクC', done: false },
+        ],
+      }),
+    );
+  };
+
+  it('境界を越える移動ボタンは無効になり、境界内では動く', async () => {
+    const user = userEvent.setup();
+    seed();
+    render(<App />);
+    expect(screen.getByLabelText('タスクB を上へ')).toBeDisabled();
+    expect(screen.getByLabelText('タスクA を下へ')).toBeDisabled();
+    await user.click(screen.getByLabelText('タスクC を上へ'));
+    const order = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(order[0]).toContain('タスクA');
+    expect(order[1]).toContain('タスクC');
+    expect(order[2]).toContain('タスクB');
+  });
+
+  it('境界を越えるドラッグ＆ドロップは無効', () => {
+    seed();
+    render(<App />);
+    const items = screen.getAllByRole('listitem');
+    fireEvent.dragStart(items[2]);
+    fireEvent.dragOver(items[0]);
+    fireEvent.drop(items[0]);
+    const order = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(order[0]).toContain('タスクA');
+    expect(order[2]).toContain('タスクC');
+  });
+});
