@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './App.css';
 
@@ -11,3 +12,5 @@ createRoot(rootEl).render(
     <App />
   </React.StrictMode>,
 );
+
+registerSW({ immediate: true });
