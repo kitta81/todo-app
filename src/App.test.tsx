@@ -243,6 +243,19 @@ describe('編集のキー操作とダブルクリック', () => {
     expect(screen.queryByText('書き換え')).not.toBeInTheDocument();
   });
 
+  it('編集時にタグ欄でEnterを押しても保存できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '牛乳を買う');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: '牛乳を買う を編集' }));
+    const tagsInput = screen.getByLabelText('牛乳を買う のタグの編集');
+    await user.type(tagsInput, '買い物{Enter}');
+    expect(screen.queryByLabelText('牛乳を買う のタグの編集')).not.toBeInTheDocument();
+    expect(screen.getByText('#買い物')).toBeInTheDocument();
+  });
+
   it('ダブルクリックで編集を始められる', async () => {
     const user = userEvent.setup();
     render(<App />);
