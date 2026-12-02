@@ -39,6 +39,8 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [filter, setFilter] = useState<Filter>('all');
   const [input, setInput] = useState<string>('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isFirstRender = useRef(true);
@@ -69,6 +71,30 @@ export default function App() {
 
   const deleteTask = (id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const startEdit = (task: Task) => {
+    setEditingId(task.id);
+    setEditText(task.text);
+  };
+
+  const saveEdit = (id: string) => {
+    const text = editText.trim();
+    if (text) {
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, text } : t)));
+    }
+    setEditingId(null);
+  };
+
+  const moveTask = (id: string, direction: -1 | 1) => {
+    setTasks((prev) => {
+      const index = prev.findIndex((t) => t.id === id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   };
 
   const clearCompleted = () => {
@@ -125,15 +151,62 @@ export default function App() {
               onChange={() => toggleTask(task.id)}
               aria-label={`${task.text} を完了にする`}
             />
-            <span>{task.text}</span>
-            <button
-              type="button"
-              className="del"
-              onClick={() => deleteTask(task.id)}
-              aria-label={`${task.text} を削除`}
-            >
-              ×
-            </button>
+            {editingId === task.id ? (
+              <>
+                <input
+                  type="text"
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') saveEdit(task.id);
+                    if (e.key === 'Escape') setEditingId(null);
+                  }}
+                  aria-label={`${task.text} の編集`}
+                  autoFocus
+                />
+                <button type="button" onClick={() => saveEdit(task.id)}>
+                  保存
+                </button>
+                <button type="button" onClick={() => setEditingId(null)}>
+                  キャンセル
+                </button>
+              </>
+            ) : (
+              <>
+                <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
+                <button
+                  type="button"
+                  onClick={() => moveTask(task.id, -1)}
+                  disabled={visibleTasks.indexOf(task) === 0}
+                  aria-label={`${task.text} を上へ`}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveTask(task.id, 1)}
+                  disabled={visibleTasks.indexOf(task) === visibleTasks.length - 1}
+                  aria-label={`${task.text} を下へ`}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startEdit(task)}
+                  aria-label={`${task.text} を編集`}
+                >
+                  編集
+                </button>
+                <button
+                  type="button"
+                  className="del"
+                  onClick={() => deleteTask(task.id)}
+                  aria-label={`${task.text} を削除`}
+                >
+                  ×
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>
