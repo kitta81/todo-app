@@ -340,3 +340,51 @@ describe('ダークモード', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });
+
+describe('カバレッジ補完', () => {
+  it('優先度「中」が表示され、不正な優先度のデータは取り込まれない', () => {
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify([
+        { id: 'a', text: '中のタスク', done: false, priority: 'medium' },
+        { id: 'b', text: '不正なタスク', done: false, priority: 'urgent' },
+      ]),
+    );
+    render(<App />);
+    expect(screen.getByText('優先度：中', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByText('不正なタスク')).not.toBeInTheDocument();
+  });
+
+  it('OSがダーク設定なら初期表示がダークになる', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('キャンセルボタンで編集を取りやめられる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), 'タスクA');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: 'タスクA を編集' }));
+    const editInput = screen.getByLabelText('タスクA の編集');
+    await user.clear(editInput);
+    await user.type(editInput, '書き換え');
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }));
+    expect(screen.getByText('タスクA')).toBeInTheDocument();
+    expect(screen.queryByLabelText('タスクA の編集')).not.toBeInTheDocument();
+  });
+});
