@@ -2,6 +2,9 @@
 
 React + Vite + TypeScript で作ったシンプルなTODOアプリ。タスクはブラウザの localStorage に保存され、再読み込み後も残ります。
 
+## 開発ルール
+開発の進め方・規約は [AGENTS.md](AGENTS.md) にまとめています。作業前に必ず目を通してください。タスク別の手順書は [docs/skills/](docs/skills/) にあります。
+
 ## 開発
 最初に依存関係をインストールしてください。
 
