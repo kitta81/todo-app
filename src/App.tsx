@@ -195,6 +195,7 @@ export default function App() {
   const [dragId, setDragId] = useState<string | null>(null);
 
   const reorderByDrag = (targetId: string) => {
+    if (sort !== 'manual') return;
     if (dragId === null || dragId === targetId) return;
     setUndoSnapshot(null);
     setTasks((prev) => {
