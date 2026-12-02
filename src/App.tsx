@@ -138,7 +138,7 @@ export function serializeTasks(tasks: Task[]): string {
 }
 
 export function parseTags(input: string): string[] {
-  return [...new Set(input.split(',').map((t) => t.trim()).filter((t) => t !== ''))];
+  return [...new Set(input.split(/[,、，]/).map((t) => t.trim()).filter((t) => t !== ''))];
 }
 
 export function saveTasks(tasks: Task[]): void {
@@ -501,14 +501,17 @@ export default function App() {
             aria-label="検索"
             style={{ flex: 1, minWidth: 160 }}
           />
-          {allTags.length > 0 && (
+          {(allTags.length > 0 || tagFilter !== '') && (
             <NativeSelect
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
               aria-label="タグで絞り込み"
               data={[
                 { value: '', label: 'タグ：すべて' },
-                ...allTags.map((tag) => ({ value: tag, label: `タグ：${tag}` })),
+                ...(tagFilter !== '' && !allTags.includes(tagFilter)
+                  ? [...allTags, tagFilter]
+                  : allTags
+                ).map((tag) => ({ value: tag, label: `タグ：${tag}` })),
               ]}
             />
           )}
