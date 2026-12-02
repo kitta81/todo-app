@@ -78,6 +78,8 @@ export function loadTasks(): Task[] {
     }
     if (typeof parsed === 'object' && parsed !== null) {
       const data = parsed as Partial<TaskStorage>;
+      // バージョンを上げるときは、ここに旧バージョンからの移行処理を追加すること。
+      // 未知の（未来の）バージョンは意味が保証できないため読み込まない。
       if (data.version === SCHEMA_VERSION && Array.isArray(data.tasks)) {
         return (data.tasks as unknown[]).filter(isTask);
       }
