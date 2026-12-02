@@ -733,6 +733,7 @@ export default function App() {
                 {editingId !== task.id &&
                   (task.due || task.priority || task.repeat || (task.tags ?? []).length > 0) && (
                     <Group gap="xs" style={{ marginLeft: 34 }}>
+                      {/* marginLeft はチェックボックス（約24px）と間隔の分で、本文の開始位置に揃えるための値 */}
                       {task.due && (
                         <Text
                           size="sm"
