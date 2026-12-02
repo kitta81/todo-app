@@ -164,7 +164,14 @@ export function serializeTasks(tasks: Task[]): string {
 }
 
 export function parseTags(input: string): string[] {
-  return [...new Set(input.split(/[,、，]/).map((t) => t.trim()).filter((t) => t !== ''))];
+  return [
+    ...new Set(
+      input
+        .split(/[,、，]/)
+        .map((t) => t.trim())
+        .filter((t) => t !== ''),
+    ),
+  ];
 }
 
 export function saveTasks(tasks: Task[]): void {
@@ -634,15 +641,21 @@ export default function App() {
                     aria-label={`${task.text} を完了にする`}
                   />
                   {editingId === task.id ? (
-                    <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+                    <Stack
+                      gap="xs"
+                      style={{ flex: 1, minWidth: 0 }}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Enter') {
+                          if ((e.target as HTMLElement).tagName === 'BUTTON') return;
+                          saveEdit(task.id);
+                        }
+                        if (e.key === 'Escape') setEditingId(null);
+                      }}
+                    >
                       <TextInput
                         value={editText}
                         onChange={(e) => setEditText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.nativeEvent.isComposing) return;
-                          if (e.key === 'Enter') saveEdit(task.id);
-                          if (e.key === 'Escape') setEditingId(null);
-                        }}
                         aria-label={`${task.text} の編集`}
                         autoFocus
                         size="md"
@@ -708,54 +721,55 @@ export default function App() {
                     </Stack>
                   ) : (
                     <>
-                    <Text
-                      onDoubleClick={() => startEdit(task)}
-                      td={task.done ? 'line-through' : undefined}
-                      c={task.done ? 'dimmed' : undefined}
-                      style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere' }}
-                    >
-                      {task.text}
-                    </Text>
-                    <Group gap="xs" wrap="nowrap">
-                    <ActionIcon
-                      variant="subtle"
-                      size="lg"
-                      onClick={() => moveTask(task.id, -1)}
-                      disabled={sort !== 'manual' || visibleTasks.indexOf(task) === 0}
-                      aria-label={`${task.text} を上へ`}
-                    >
-                      ↑
-                    </ActionIcon>
-                    <ActionIcon
-                      variant="subtle"
-                      size="lg"
-                      onClick={() => moveTask(task.id, 1)}
-                      disabled={
-                        sort !== 'manual' || visibleTasks.indexOf(task) === visibleTasks.length - 1
-                      }
-                      aria-label={`${task.text} を下へ`}
-                    >
-                      ↓
-                    </ActionIcon>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="default"
-                      onClick={() => startEdit(task)}
-                      aria-label={`${task.text} を編集`}
-                    >
-                      編集
-                    </Button>
-                      <ActionIcon
-                        variant="subtle"
-                        size="lg"
-                        color="red"
-                        onClick={() => deleteTask(task.id)}
-                        aria-label={`${task.text} を削除`}
+                      <Text
+                        onDoubleClick={() => startEdit(task)}
+                        td={task.done ? 'line-through' : undefined}
+                        c={task.done ? 'dimmed' : undefined}
+                        style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere' }}
                       >
-                        ×
-                      </ActionIcon>
-                    </Group>
+                        {task.text}
+                      </Text>
+                      <Group gap="xs" wrap="nowrap">
+                        <ActionIcon
+                          variant="subtle"
+                          size="lg"
+                          onClick={() => moveTask(task.id, -1)}
+                          disabled={sort !== 'manual' || visibleTasks.indexOf(task) === 0}
+                          aria-label={`${task.text} を上へ`}
+                        >
+                          ↑
+                        </ActionIcon>
+                        <ActionIcon
+                          variant="subtle"
+                          size="lg"
+                          onClick={() => moveTask(task.id, 1)}
+                          disabled={
+                            sort !== 'manual' ||
+                            visibleTasks.indexOf(task) === visibleTasks.length - 1
+                          }
+                          aria-label={`${task.text} を下へ`}
+                        >
+                          ↓
+                        </ActionIcon>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          onClick={() => startEdit(task)}
+                          aria-label={`${task.text} を編集`}
+                        >
+                          編集
+                        </Button>
+                        <ActionIcon
+                          variant="subtle"
+                          size="lg"
+                          color="red"
+                          onClick={() => deleteTask(task.id)}
+                          aria-label={`${task.text} を削除`}
+                        >
+                          ×
+                        </ActionIcon>
+                      </Group>
                     </>
                   )}
                 </Group>
