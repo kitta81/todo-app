@@ -5,9 +5,11 @@ import {
   Badge,
   Button,
   Checkbox,
+  Collapse,
   Container,
   Group,
   MantineProvider,
+  Menu,
   NativeSelect,
   Paper,
   Stack,
@@ -313,6 +315,12 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'done', label: '完了済み' },
 ];
 
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'manual', label: '登録順' },
+  { key: 'due', label: '期限順' },
+  { key: 'priority', label: '優先度順' },
+];
+
 export default function App() {
   const [storageData] = useState(loadStorageData);
   const [tasks, setTasks] = useState<Task[]>(storageData.tasks);
@@ -342,6 +350,9 @@ export default function App() {
   const [repeat, setRepeat] = useState<Repeat | ''>('');
   const [tagFilter, setTagFilter] = useState<string>('');
   const [showStats, setShowStats] = useState(false);
+  const [showAddDetails, setShowAddDetails] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [manageLists, setManageLists] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -415,6 +426,7 @@ export default function App() {
   const [editRepeat, setEditRepeat] = useState<Repeat | ''>('');
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
   // キーボードショートカット: 入力欄にフォーカスがある間は発火しない
@@ -435,6 +447,8 @@ export default function App() {
         inputRef.current?.focus();
       } else if (e.key === '/') {
         e.preventDefault();
+        // 検索欄は普段折り畳まれているため、開いてからフォーカスする
+        setSearchOpen(true);
         searchRef.current?.focus();
       } else if (e.key === '?') {
         e.preventDefault();
@@ -444,6 +458,11 @@ export default function App() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [editingId, renaming]);
+
+  // 検索欄が開いたらフォーカスを移す（アイコンから開いた場合もショートカットと同じ挙動にする）
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -699,6 +718,7 @@ export default function App() {
     if (!current) return;
     setRenameInput(current.name);
     setRenaming(true);
+    setManageLists(true);
   };
 
   const saveRenameList = () => {
@@ -764,27 +784,32 @@ export default function App() {
       return 0;
     });
 
+  // 追加フォームの詳細項目に値が入っているか（折り畳み中でも分かるようにトグルへ表示する）
+  const hasAddDetails = due !== '' || priority !== '' || repeat !== '' || tagsInput.trim() !== '';
+
   return (
     <MantineProvider forceColorScheme={theme}>
       <Container component="main" size="sm" py={{ base: 'md', sm: 'xl' }}>
         <Group justify="space-between" mb="lg">
           <Title order={1}>TODO</Title>
           <Group gap="xs">
-            <Button
+            <ActionIcon
               variant="default"
+              size="lg"
               onClick={() => setShowShortcuts((prev) => !prev)}
               aria-label="キーボードショートカットを表示"
               aria-expanded={showShortcuts}
             >
-              ⌨️ ショートカット
-            </Button>
-            <Button
+              ⌨️
+            </ActionIcon>
+            <ActionIcon
               variant="default"
+              size="lg"
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               aria-label={theme === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'}
             >
-              {theme === 'dark' ? '☀️ ライト' : '🌙 ダーク'}
-            </Button>
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </ActionIcon>
           </Group>
         </Group>
         {showShortcuts && (
@@ -821,50 +846,65 @@ export default function App() {
               placeholder="やることを入力"
               aria-label="やること"
               size="md"
-              style={{ flex: '1 1 100%' }}
-            />
-            <TextInput
-              type="date"
-              value={due}
-              onChange={(e) => setDue(e.target.value)}
-              aria-label="期限"
-              size="md"
-              style={{ flex: '1 1 45%' }}
-            />
-            <NativeSelect
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as Priority | '')}
-              aria-label="優先度"
-              size="md"
-              style={{ flex: '1 1 45%' }}
-              data={[
-                { value: '', label: '優先度なし' },
-                ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
-              ]}
-            />
-            <NativeSelect
-              value={repeat}
-              onChange={(e) => setRepeat(e.target.value as Repeat | '')}
-              aria-label="繰り返し"
-              size="md"
-              style={{ flex: '1 1 45%' }}
-              data={[
-                { value: '', label: '繰り返しなし' },
-                ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
-              ]}
-            />
-            <TextInput
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="タグ（カンマ区切り）"
-              aria-label="タグ"
-              size="md"
-              style={{ flex: '1 1 45%' }}
+              style={{ flex: '1 1 160px' }}
             />
             <Button type="submit" w={{ base: '100%', sm: 'auto' }}>
               追加
             </Button>
           </Group>
+          <Button
+            type="button"
+            variant="subtle"
+            size="sm"
+            mt="xs"
+            onClick={() => setShowAddDetails((prev) => !prev)}
+            aria-expanded={showAddDetails}
+          >
+            詳細設定 {showAddDetails ? '▴' : '▸'}
+            {hasAddDetails && !showAddDetails ? '（入力あり）' : ''}
+          </Button>
+          <Collapse expanded={showAddDetails} transitionDuration={0}>
+            <Group align="flex-end" grow={false} wrap="wrap" mt="xs">
+              <TextInput
+                type="date"
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+                aria-label="期限"
+                size="md"
+                style={{ flex: '1 1 45%' }}
+              />
+              <NativeSelect
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as Priority | '')}
+                aria-label="優先度"
+                size="md"
+                style={{ flex: '1 1 45%' }}
+                data={[
+                  { value: '', label: '優先度なし' },
+                  ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
+                ]}
+              />
+              <NativeSelect
+                value={repeat}
+                onChange={(e) => setRepeat(e.target.value as Repeat | '')}
+                aria-label="繰り返し"
+                size="md"
+                style={{ flex: '1 1 45%' }}
+                data={[
+                  { value: '', label: '繰り返しなし' },
+                  ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
+                ]}
+              />
+              <TextInput
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                placeholder="タグ（カンマ区切り）"
+                aria-label="タグ"
+                size="md"
+                style={{ flex: '1 1 45%' }}
+              />
+            </Group>
+          </Collapse>
         </form>
         <Group role="group" aria-label="リスト切り替え" mt="md" gap="xs">
           <Button
@@ -893,88 +933,200 @@ export default function App() {
               {l.name}（{listCount(l.id)}）
             </Button>
           ))}
-        </Group>
-        <Group mt="xs" gap="xs" align="flex-end">
-          <TextInput
-            value={newListName}
-            onChange={(e) => setNewListName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === 'Enter') addList();
-            }}
-            placeholder="新しいリスト名"
-            aria-label="新しいリスト名"
+          <Button
             size="sm"
-            style={{ flex: '1 1 140px', minWidth: 0 }}
-          />
-          <Button size="sm" variant="default" onClick={addList}>
-            リストを追加
+            variant="subtle"
+            onClick={() => setManageLists((prev) => !prev)}
+            aria-expanded={manageLists}
+          >
+            リストを管理 {manageLists ? '▴' : '▸'}
           </Button>
-          {activeListId !== 'all' && !renaming && (
-            <Button size="sm" variant="default" onClick={startRenameList}>
-              リスト名を変更
-            </Button>
-          )}
-          {activeListId !== 'all' && activeListId !== DEFAULT_LIST_ID && !renaming && (
-            <Button size="sm" variant="subtle" color="red" onClick={deleteActiveList}>
-              リストを削除
-            </Button>
-          )}
         </Group>
-        {renaming && (
+        <Collapse expanded={manageLists} transitionDuration={0}>
           <Group mt="xs" gap="xs" align="flex-end">
             <TextInput
-              value={renameInput}
-              onChange={(e) => setRenameInput(e.target.value)}
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter') saveRenameList();
-                if (e.key === 'Escape') setRenaming(false);
+                if (e.key === 'Enter') addList();
               }}
-              aria-label="リスト名の編集"
+              placeholder="新しいリスト名"
+              aria-label="新しいリスト名"
               size="sm"
-              autoFocus
               style={{ flex: '1 1 140px', minWidth: 0 }}
             />
-            <Button size="sm" onClick={saveRenameList}>
-              保存
+            <Button size="sm" variant="default" onClick={addList}>
+              リストを追加
             </Button>
-            <Button size="sm" variant="default" onClick={() => setRenaming(false)}>
-              キャンセル
-            </Button>
+            {activeListId !== 'all' && !renaming && (
+              <Button size="sm" variant="default" onClick={startRenameList}>
+                リスト名を変更
+              </Button>
+            )}
+            {activeListId !== 'all' && activeListId !== DEFAULT_LIST_ID && !renaming && (
+              <Button size="sm" variant="subtle" color="red" onClick={deleteActiveList}>
+                リストを削除
+              </Button>
+            )}
           </Group>
-        )}
+          {renaming && (
+            <Group mt="xs" gap="xs" align="flex-end">
+              <TextInput
+                value={renameInput}
+                onChange={(e) => setRenameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key === 'Enter') saveRenameList();
+                  if (e.key === 'Escape') setRenaming(false);
+                }}
+                aria-label="リスト名の編集"
+                size="sm"
+                autoFocus
+                style={{ flex: '1 1 140px', minWidth: 0 }}
+              />
+              <Button size="sm" onClick={saveRenameList}>
+                保存
+              </Button>
+              <Button size="sm" variant="default" onClick={() => setRenaming(false)}>
+                キャンセル
+              </Button>
+            </Group>
+          )}
+        </Collapse>
         <Text role="status" mt="md">
           残り {remaining} 件
         </Text>
-        <Group gap="xs" mt="sm">
-          <Button size="sm" variant="default" onClick={exportTasks}>
-            エクスポート
-          </Button>
-          <Button size="sm" variant="default" component="label" htmlFor="import-file">
-            インポート
+        <Group role="group" aria-label="ツールバー" mt="sm" gap="xs" align="center">
+          {FILTERS.map((f) => (
+            <Button
+              key={f.key}
+              type="button"
+              size="sm"
+              variant={filter === f.key ? 'filled' : 'default'}
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+            </Button>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant={todayOnly ? 'filled' : 'default'}
+            aria-pressed={todayOnly}
+            aria-label="今日のタスクのみ表示"
+            onClick={() => setTodayOnly((prev) => !prev)}
+          >
+            今日のタスク
           </Button>
           <Button
+            type="button"
             size="sm"
+            variant="subtle"
+            color="red"
+            onClick={clearCompleted}
+            disabled={completedCount === 0}
+          >
+            完了を消す
+          </Button>
+          <ActionIcon
+            variant={searchOpen || query !== '' ? 'filled' : 'default'}
+            size="lg"
+            onClick={() => setSearchOpen((prev) => !prev)}
+            aria-label={searchOpen ? '検索を閉じる' : '検索を開く'}
+            aria-expanded={searchOpen}
+          >
+            🔍
+          </ActionIcon>
+          {(allTags.length > 0 || tagFilter !== '') && (
+            <NativeSelect
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+              aria-label="タグで絞り込み"
+              size="sm"
+              data={[
+                { value: '', label: 'タグ：すべて' },
+                ...(tagFilter !== '' && !allTags.includes(tagFilter)
+                  ? [...allTags, tagFilter]
+                  : allTags
+                ).map((tag) => ({ value: tag, label: `タグ：${tag}` })),
+              ]}
+            />
+          )}
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <Button type="button" size="sm" variant="default" aria-label="並び順">
+                ⇅ {SORTS.find((s) => s.key === sort)?.label}
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {SORTS.map((s) => (
+                <Menu.Item
+                  key={s.key}
+                  onClick={() => setSort(s.key)}
+                  rightSection={sort === s.key ? '✓' : undefined}
+                >
+                  {s.label}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+          <ActionIcon
             variant="default"
+            size="lg"
             onClick={() => setShowStats((prev) => !prev)}
             aria-label="統計を表示"
             aria-expanded={showStats}
           >
-            統計
-          </Button>
-          <input
-            id="import-file"
-            type="file"
-            accept="application/json"
-            hidden
-            aria-label="インポート"
-            onChange={(e) => {
-              void importTasks(e.target.files?.[0] ?? null);
-              e.target.value = '';
-            }}
-          />
+            📊
+          </ActionIcon>
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="default" size="lg" aria-label="その他">
+                ⋯
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={exportTasks}>エクスポート</Menu.Item>
+              <Menu.Item onClick={() => fileInputRef.current?.click()}>インポート</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
+        {searchOpen && (
+          <TextInput
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="キーワードで絞り込み"
+            aria-label="検索"
+            size="md"
+            mt="xs"
+            rightSection={
+              query !== '' ? (
+                <ActionIcon
+                  variant="subtle"
+                  size="sm"
+                  aria-label="検索をクリア"
+                  onClick={() => setQuery('')}
+                >
+                  ×
+                </ActionIcon>
+              ) : undefined
+            }
+          />
+        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          hidden
+          aria-label="インポート"
+          onChange={(e) => {
+            void importTasks(e.target.files?.[0] ?? null);
+            e.target.value = '';
+          }}
+        />
         {importError !== null && (
           <Text c="red" size="sm" role="alert" mt="xs">
             {importError}
@@ -1026,40 +1178,6 @@ export default function App() {
             )}
           </Group>
         )}
-        <Group role="group" aria-label="フィルタ" mt="sm" mb="md" gap="xs">
-          {FILTERS.map((f) => (
-            <Button
-              key={f.key}
-              type="button"
-              size="sm"
-              variant={filter === f.key ? 'filled' : 'default'}
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </Button>
-          ))}
-          <Button
-            type="button"
-            size="sm"
-            variant={todayOnly ? 'filled' : 'default'}
-            aria-pressed={todayOnly}
-            aria-label="今日のタスクのみ表示"
-            onClick={() => setTodayOnly((prev) => !prev)}
-          >
-            今日のタスク
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="subtle"
-            color="red"
-            onClick={clearCompleted}
-            disabled={completedCount === 0}
-          >
-            完了を消す
-          </Button>
-        </Group>
         {undoSnapshot !== null && (
           <Paper withBorder p="xs" radius="md" mb="md" role="alert">
             <Group justify="space-between">
@@ -1070,44 +1188,11 @@ export default function App() {
             </Group>
           </Paper>
         )}
-        <Group mb="md" gap="xs">
-          <TextInput
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="キーワードで絞り込み"
-            aria-label="検索"
-            size="md"
-            style={{ flex: 1, minWidth: 160 }}
-          />
-          {(allTags.length > 0 || tagFilter !== '') && (
-            <NativeSelect
-              value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
-              aria-label="タグで絞り込み"
-              size="md"
-              data={[
-                { value: '', label: 'タグ：すべて' },
-                ...(tagFilter !== '' && !allTags.includes(tagFilter)
-                  ? [...allTags, tagFilter]
-                  : allTags
-                ).map((tag) => ({ value: tag, label: `タグ：${tag}` })),
-              ]}
-            />
-          )}
-          <NativeSelect
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            aria-label="並び順"
-            size="md"
-            data={[
-              { value: 'manual', label: '登録順' },
-              { value: 'due', label: '期限順' },
-              { value: 'priority', label: '優先度順' },
-            ]}
-          />
-        </Group>
-        <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+        <Stack
+          component="ul"
+          gap="xs"
+          style={{ margin: '16px 0 0', padding: 0, listStyle: 'none' }}
+        >
           {visibleTasks.map((task) => (
             <Paper
               component="li"
