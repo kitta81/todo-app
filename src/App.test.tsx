@@ -958,7 +958,11 @@ describe('サブタスク操作', () => {
     expect(saved).not.toBeNull();
     expect(saved).toHaveLength(2);
     const next = (saved ?? []).find((t) => !t.done);
-    expect(next?.subtasks).toEqual([{ id: 's1', text: '資料作成', done: false }]);
+    expect(next?.subtasks).toHaveLength(1);
+    expect(next?.subtasks?.[0].text).toBe('資料作成');
+    expect(next?.subtasks?.[0].done).toBe(false);
+    // サブタスクのIDは次回分で振り直される
+    expect(next?.subtasks?.[0].id).not.toBe('s1');
   });
 });
 

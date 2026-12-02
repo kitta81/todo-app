@@ -422,9 +422,15 @@ export default function App() {
           id: crypto.randomUUID(),
           done: false,
           due: nextDueDate(target.due, target.repeat, todayString()),
-          // 次回分のサブタスクは未完了にリセットして引き継ぐ
+          // 次回分のサブタスクは未完了にリセットし、IDも振り直して引き継ぐ
           ...(target.subtasks
-            ? { subtasks: target.subtasks.map((s) => ({ ...s, done: false })) }
+            ? {
+                subtasks: target.subtasks.map((s) => ({
+                  ...s,
+                  id: crypto.randomUUID(),
+                  done: false,
+                })),
+              }
             : {}),
         });
       }
