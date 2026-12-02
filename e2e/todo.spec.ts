@@ -20,8 +20,8 @@ test('フィルタで絞り込める', async ({ page }) => {
   await page.getByRole('button', { name: '追加' }).click();
   await page.getByLabel('完了タスク を完了にする', { exact: true }).check();
   await page.getByRole('button', { name: '未完了', exact: true }).click();
-  await expect(page.getByText('未完了タスク')).toBeVisible();
-  await expect(page.getByText('完了タスク')).toBeHidden();
+  await expect(page.getByText('未完了タスク', { exact: true })).toBeVisible();
+  await expect(page.getByText('完了タスク', { exact: true })).toBeHidden();
 });
 
 test('再読み込みしてもタスクが残る', async ({ page }) => {
