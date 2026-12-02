@@ -192,6 +192,22 @@ export default function App() {
   const [tagFilter, setTagFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+
+  const reorderByDrag = (targetId: string) => {
+    if (dragId === null || dragId === targetId) return;
+    setUndoSnapshot(null);
+    setTasks((prev) => {
+      const from = prev.findIndex((t) => t.id === dragId);
+      const to = prev.findIndex((t) => t.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+    setDragId(null);
+  };
 
   useEffect(() => {
     if (undoSnapshot === null) return;
@@ -582,7 +598,19 @@ export default function App() {
         </Group>
         <Stack component="ul" gap="xs" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {visibleTasks.map((task) => (
-            <Paper component="li" key={task.id} withBorder p="sm" radius="md">
+            <Paper
+              component="li"
+              key={task.id}
+              withBorder
+              p="sm"
+              radius="md"
+              draggable={sort === 'manual'}
+              onDragStart={() => setDragId(task.id)}
+              onDragEnd={() => setDragId(null)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => reorderByDrag(task.id)}
+              style={dragId === task.id ? { opacity: 0.5 } : undefined}
+            >
               <Group gap="sm" wrap="nowrap">
                 <Checkbox
                   checked={task.done}
