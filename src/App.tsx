@@ -1044,6 +1044,7 @@ export default function App() {
             size="sm"
             variant={todayOnly ? 'filled' : 'default'}
             aria-pressed={todayOnly}
+            aria-label="今日のタスクのみ表示"
             onClick={() => setTodayOnly((prev) => !prev)}
           >
             今日のタスク

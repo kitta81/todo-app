@@ -1382,13 +1382,13 @@ describe('今日のタスク絞り込み', () => {
       }),
     );
     render(<App />);
-    await user.click(screen.getByRole('button', { name: '今日のタスク' }));
+    await user.click(screen.getByLabelText('今日のタスクのみ表示'));
     expect(screen.getByText('期限切れタスク')).toBeInTheDocument();
     expect(screen.getByText('今日が期限のタスク')).toBeInTheDocument();
     expect(screen.queryByText('明日のタスク')).not.toBeInTheDocument();
     expect(screen.queryByText('期限なしタスク')).not.toBeInTheDocument();
     expect(screen.queryByText('完了済みの当日タスク')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '今日のタスク' }));
+    await user.click(screen.getByLabelText('今日のタスクのみ表示'));
     expect(screen.getByText('明日のタスク')).toBeInTheDocument();
   });
 });
