@@ -48,6 +48,12 @@ export function nextDueDate(base: string | undefined, repeat: Repeat, today: str
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+export interface Subtask {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   text: string;
@@ -56,6 +62,7 @@ export interface Task {
   priority?: Priority;
   tags?: string[];
   repeat?: Repeat;
+  subtasks?: Subtask[];
 }
 
 export const PRIORITIES: { key: Priority; label: string }[] = [
@@ -98,6 +105,12 @@ function loadTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function isSubtask(value: unknown): value is Subtask {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.id === 'string' && typeof v.text === 'string' && typeof v.done === 'boolean';
+}
+
 function isTask(value: unknown): value is Task {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
@@ -113,10 +126,16 @@ function isTask(value: unknown): value is Task {
     return false;
   }
   if (v.repeat !== undefined && !isRepeat(v.repeat)) return false;
+  if (
+    v.subtasks !== undefined &&
+    (!Array.isArray(v.subtasks) || v.subtasks.some((s) => !isSubtask(s)))
+  ) {
+    return false;
+  }
   return true;
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface TaskStorage {
   version: number;
@@ -136,8 +155,8 @@ export function parseTasksJson(raw: string): Task[] | null {
       if (Array.isArray(data.tasks)) {
         const tasks = (data.tasks as unknown[]).filter(isTask);
         if (data.version === SCHEMA_VERSION) return tasks;
-        // v1 → v2 の移行: タグは任意項目のため、検証済みタスクをそのまま引き継ぐ
-        if (data.version === 1) return tasks;
+        // v1・v2 → v3 の移行: サブタスクは任意項目のため、検証済みタスクをそのまま引き継ぐ
+        if (data.version === 1 || data.version === 2) return tasks;
       }
     }
     // 未知の（未来の）バージョンは意味が保証できないため読み込まない
@@ -254,6 +273,8 @@ export default function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
+  const [subInputs, setSubInputs] = useState<Record<string, string>>({});
 
   const reorderByDrag = (targetId: string) => {
     if (sort !== 'manual') return;
@@ -401,6 +422,10 @@ export default function App() {
           id: crypto.randomUUID(),
           done: false,
           due: nextDueDate(target.due, target.repeat, todayString()),
+          // 次回分のサブタスクは未完了にリセットして引き継ぐ
+          ...(target.subtasks
+            ? { subtasks: target.subtasks.map((s) => ({ ...s, done: false })) }
+            : {}),
         });
       }
       return next;
@@ -410,6 +435,59 @@ export default function App() {
   const deleteTask = (id: string) => {
     setUndoSnapshot(tasks);
     setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const toggleSubtasksOpen = (id: string) => {
+    setExpandedSubtasks((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const addSubtask = (taskId: string) => {
+    const text = (subInputs[taskId] ?? '').trim();
+    if (!text) return;
+    setUndoSnapshot(null);
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: [
+                ...(t.subtasks ?? []),
+                { id: crypto.randomUUID(), text, done: false },
+              ],
+            }
+          : t,
+      ),
+    );
+    setSubInputs((prev) => ({ ...prev, [taskId]: '' }));
+  };
+
+  const toggleSubtask = (taskId: string, subId: string) => {
+    setUndoSnapshot(null);
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: (t.subtasks ?? []).map((s) =>
+                s.id === subId ? { ...s, done: !s.done } : s,
+              ),
+            }
+          : t,
+      ),
+    );
+  };
+
+  const deleteSubtask = (taskId: string, subId: string) => {
+    setUndoSnapshot(null);
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? { ...t, subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId) }
+          : t,
+      ),
+    );
   };
 
   const startEdit = (task: Task) => {
@@ -960,6 +1038,78 @@ export default function App() {
                       ))}
                     </Group>
                   )}
+                {editingId !== task.id && (
+                  <Stack gap={6} style={{ marginLeft: 34 }}>
+                    <Group gap="xs">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="subtle"
+                        onClick={() => toggleSubtasksOpen(task.id)}
+                        aria-label={`${task.text} のサブタスク`}
+                        aria-expanded={expandedSubtasks.includes(task.id)}
+                      >
+                        {(task.subtasks ?? []).length > 0
+                          ? `サブタスク（${(task.subtasks ?? []).filter((s) => s.done).length}/${(task.subtasks ?? []).length}）`
+                          : 'サブタスクを追加'}
+                      </Button>
+                    </Group>
+                    {expandedSubtasks.includes(task.id) && (
+                      <Stack gap={6}>
+                        {(task.subtasks ?? []).map((sub) => (
+                          <Group key={sub.id} gap="sm" wrap="nowrap">
+                            <Checkbox
+                              checked={sub.done}
+                              onChange={() => toggleSubtask(task.id, sub.id)}
+                              aria-label={`${sub.text} を完了にする`}
+                            />
+                            <Text
+                              size="sm"
+                              td={sub.done ? 'line-through' : undefined}
+                              c={sub.done ? 'dimmed' : undefined}
+                              style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                            >
+                              {sub.text}
+                            </Text>
+                            <ActionIcon
+                              variant="subtle"
+                              size="md"
+                              color="red"
+                              onClick={() => deleteSubtask(task.id, sub.id)}
+                              aria-label={`${sub.text} を削除`}
+                            >
+                              ×
+                            </ActionIcon>
+                          </Group>
+                        ))}
+                        <Group gap="xs" wrap="nowrap">
+                          <TextInput
+                            value={subInputs[task.id] ?? ''}
+                            onChange={(e) =>
+                              setSubInputs((prev) => ({ ...prev, [task.id]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.nativeEvent.isComposing) return;
+                              if (e.key === 'Enter') addSubtask(task.id);
+                            }}
+                            placeholder="サブタスクを入力"
+                            aria-label={`${task.text} の新しいサブタスク`}
+                            size="sm"
+                            style={{ flex: 1, minWidth: 0 }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => addSubtask(task.id)}
+                            aria-label={`${task.text} にサブタスクを追加`}
+                          >
+                            追加
+                          </Button>
+                        </Group>
+                      </Stack>
+                    )}
+                  </Stack>
+                )}
               </Stack>
             </Paper>
           ))}

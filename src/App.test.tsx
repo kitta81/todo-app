@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import App, { computeTaskStats } from './App';
+import App, { computeTaskStats, parseTasksJson, serializeTasks, SCHEMA_VERSION } from './App';
 import type { Task } from './App';
 
 beforeEach(() => {
@@ -121,7 +121,7 @@ describe('localStorage への永続化', () => {
       version: number;
       tasks: Task[];
     };
-    expect(saved.version).toBe(2);
+    expect(saved.version).toBe(3);
     expect(saved.tasks).toHaveLength(1);
     expect(saved.tasks[0].text).toBe('保存されるタスク');
     first.unmount();
@@ -864,5 +864,220 @@ describe('統計表示', () => {
     expect(panel).toHaveTextContent('#買い物 1 件');
     await user.click(screen.getByLabelText('統計を表示'));
     expect(screen.queryByLabelText('統計情報')).not.toBeInTheDocument();
+  });
+});
+
+describe('サブタスクのスキーマ移行', () => {
+  it('スキーマバージョンは3', () => {
+    expect(SCHEMA_VERSION).toBe(3);
+  });
+
+  it('v2 のデータはそのまま読み込める', () => {
+    const raw = JSON.stringify({
+      version: 2,
+      tasks: [{ id: 'a', text: '旧タスク', done: false, tags: ['x'] }],
+    });
+    expect(parseTasksJson(raw)).toEqual([
+      { id: 'a', text: '旧タスク', done: false, tags: ['x'] },
+    ]);
+  });
+
+  it('v3 のサブタスクは往復で保持される', () => {
+    const tasks: Task[] = [
+      {
+        id: 'a',
+        text: '親タスク',
+        done: false,
+        subtasks: [{ id: 's1', text: '子タスク', done: true }],
+      },
+    ];
+    expect(parseTasksJson(serializeTasks(tasks))).toEqual(tasks);
+  });
+
+  it('サブタスクの形式が不正なタスクは除外される', () => {
+    const raw = JSON.stringify({
+      version: 3,
+      tasks: [
+        {
+          id: 'a',
+          text: '不正なタスク',
+          done: false,
+          subtasks: [{ id: 's1', text: '子', done: 'yes' }],
+        },
+      ],
+    });
+    expect(parseTasksJson(raw)).toEqual([]);
+  });
+});
+
+describe('サブタスク操作', () => {
+  it('サブタスクの追加・完了・削除と進捗表示ができる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '旅行の準備');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    const toggle = screen.getByLabelText('旅行の準備 のサブタスク');
+    await user.click(toggle);
+    const subInput = screen.getByLabelText('旅行の準備 の新しいサブタスク');
+    await user.click(screen.getByLabelText('旅行の準備 にサブタスクを追加'));
+    expect(toggle).toHaveTextContent('サブタスクを追加');
+    await user.type(subInput, 'パスポート確認');
+    await user.click(screen.getByLabelText('旅行の準備 にサブタスクを追加'));
+    await user.type(subInput, '荷物詰め{enter}');
+    expect(toggle).toHaveTextContent('サブタスク（0/2）');
+    await user.click(screen.getByLabelText('パスポート確認 を完了にする'));
+    expect(toggle).toHaveTextContent('サブタスク（1/2）');
+    await user.click(screen.getByLabelText('荷物詰め を削除'));
+    expect(toggle).toHaveTextContent('サブタスク（1/1）');
+    expect(screen.queryByText('荷物詰め')).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.queryByLabelText('旅行の準備 の新しいサブタスク')).not.toBeInTheDocument();
+  });
+
+  it('繰り返しタスクの次回分ではサブタスクが未完了にリセットされる', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 3,
+        tasks: [
+          {
+            id: 'r1',
+            text: '週次レビュー',
+            done: false,
+            repeat: 'weekly',
+            due: '2026-12-03',
+            subtasks: [{ id: 's1', text: '資料作成', done: true }],
+          },
+        ],
+      }),
+    );
+    render(<App />);
+    await user.click(screen.getByLabelText('週次レビュー を完了にする'));
+    const saved = parseTasksJson(localStorage.getItem('todo-app-tasks') ?? '');
+    expect(saved).not.toBeNull();
+    expect(saved).toHaveLength(2);
+    const next = (saved ?? []).find((t) => !t.done);
+    expect(next?.subtasks).toEqual([{ id: 's1', text: '資料作成', done: false }]);
+  });
+});
+
+describe('サブタスクの検証バリエーション', () => {
+  it('サブタスクが配列でないタスクは除外される', () => {
+    const raw = JSON.stringify({
+      version: 3,
+      tasks: [{ id: 'a', text: 'x', done: false, subtasks: 'abc' }],
+    });
+    expect(parseTasksJson(raw)).toEqual([]);
+  });
+
+  it('サブタスクの要素が不正なタスクは除外される', () => {
+    const raw = JSON.stringify({
+      version: 3,
+      tasks: [
+        { id: 'a', text: 'x', done: false, subtasks: [null] },
+        { id: 'b', text: 'y', done: false, subtasks: [{ id: 1, text: 's', done: false }] },
+      ],
+    });
+    expect(parseTasksJson(raw)).toEqual([]);
+  });
+
+  it('v0（配列）形式でもサブタスク付きタスクを読み込める', () => {
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        text: 'x',
+        done: false,
+        subtasks: [{ id: 's', text: 'sub', done: false }],
+      },
+    ]);
+    const parsed = parseTasksJson(raw);
+    expect(parsed).toHaveLength(1);
+    expect(parsed?.[0].subtasks).toHaveLength(1);
+  });
+});
+
+describe('エクスポート', () => {
+  it('エクスポートボタンでダウンロード用URLが作られる', async () => {
+    const user = userEvent.setup();
+    const createUrl = vi.fn(() => 'blob:mock');
+    const revokeUrl = vi.fn();
+    URL.createObjectURL = createUrl;
+    URL.revokeObjectURL = revokeUrl;
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '書き出すタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByRole('button', { name: 'エクスポート' }));
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(revokeUrl).toHaveBeenCalledWith('blob:mock');
+  });
+});
+
+describe('カバレッジ補強', () => {
+  it('期限の型が不正なタスクは除外され、オブジェクトでないJSONは null', () => {
+    const raw = JSON.stringify({
+      version: 3,
+      tasks: [{ id: 'a', text: 'x', done: false, due: 123 }],
+    });
+    expect(parseTasksJson(raw)).toEqual([]);
+    expect(parseTasksJson('"just a string"')).toBeNull();
+    expect(parseTasksJson('{"version": 3}')).toBeNull();
+  });
+
+  it('関係ないキーではショートカットは発火しない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('x');
+    expect(screen.getByLabelText('やること')).not.toHaveFocus();
+    expect(screen.queryByLabelText('キーボードショートカット一覧')).not.toBeInTheDocument();
+  });
+
+  it('編集中はボタンにフォーカスがあってもショートカットは発火しない', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '編集するタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('編集するタスク を編集'));
+    const cancel = screen.getByRole('button', { name: 'キャンセル' });
+    cancel.focus();
+    await user.keyboard('n');
+    expect(screen.getByLabelText('やること')).not.toHaveFocus();
+    expect(screen.getByLabelText('編集するタスク の編集')).toBeInTheDocument();
+  });
+
+  it('編集で繰り返しを設定できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('やること'), '繰り返したいタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('繰り返したいタスク を編集'));
+    await user.selectOptions(screen.getByLabelText('繰り返したいタスク の繰り返しの編集'), 'weekly');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByText('繰り返し：毎週')).toBeInTheDocument();
+  });
+
+  it('期限順ソートでは期限なしタスクが後ろに並ぶ', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'todo-app-tasks',
+      JSON.stringify({
+        version: 3,
+        tasks: [
+          { id: 'a', text: '期限A', done: false, due: '2026-12-05' },
+          { id: 'b', text: '期限なしB', done: false },
+          { id: 'c', text: '期限なしC', done: false },
+          { id: 'd', text: '期限D', done: false, due: '2026-12-01' },
+        ],
+      }),
+    );
+    render(<App />);
+    await user.selectOptions(screen.getByLabelText('並び順'), 'due');
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining('期限D'),
+      expect.stringContaining('期限A'),
+      expect.stringContaining('期限なしB'),
+      expect.stringContaining('期限なしC'),
+    ]);
   });
 });
