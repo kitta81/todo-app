@@ -1,5 +1,6 @@
 -- フェーズ1: ユーザーごとのデータ一式を保存する user_data テーブル（design.md §7.3）
 -- データの持ち主は認証ユーザー（auth.users）とし、RLS で自分の行だけにアクセスを絞る
+-- 注意: 適用後は Integrations → Data API で user_data テーブルを公開（exposed）すること。SQL Editor で作ったテーブルは自動では公開されず、公開しないとアプリから読み書きできない（design.md §7.3）
 
 create table public.user_data (
   user_id uuid primary key references auth.users (id) on delete cascade,
