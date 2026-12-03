@@ -354,7 +354,10 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [manageLists, setManageLists] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [undoSnapshot, setUndoSnapshot] = useState<Task[] | null>(null);
+  // Undo 用のスナップショット。インポートも対象になるため、タスクとリストをセットで保持する
+  const [undoSnapshot, setUndoSnapshot] = useState<{ tasks: Task[]; lists: TaskList[] } | null>(
+    null,
+  );
   const [dragId, setDragId] = useState<string | null>(null);
   const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
   const [subInputs, setSubInputs] = useState<Record<string, string>>({});
@@ -408,7 +411,7 @@ export default function App() {
       return;
     }
     setImportError(null);
-    setUndoSnapshot(tasks);
+    setUndoSnapshot({ tasks, lists });
     setTasks(imported.tasks);
     setLists(imported.lists);
     setActiveListId('all');
@@ -416,7 +419,8 @@ export default function App() {
 
   const undoDelete = () => {
     if (undoSnapshot === null) return;
-    setTasks(undoSnapshot);
+    setTasks(undoSnapshot.tasks);
+    setLists(undoSnapshot.lists);
     setUndoSnapshot(null);
   };
   const [editText, setEditText] = useState<string>('');
@@ -549,7 +553,7 @@ export default function App() {
   };
 
   const deleteTask = (id: string) => {
-    setUndoSnapshot(tasks);
+    setUndoSnapshot({ tasks, lists });
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
@@ -699,7 +703,7 @@ export default function App() {
   };
 
   const clearCompleted = () => {
-    setUndoSnapshot(tasks);
+    setUndoSnapshot({ tasks, lists });
     setTasks((prev) => prev.filter((t) => !t.done));
   };
 
