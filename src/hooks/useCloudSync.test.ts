@@ -88,12 +88,9 @@ describe('useCloudSync の初回同期', () => {
     const props = baseProps(client);
     renderHook(() => useCloudSync(props));
     await waitFor(() => expect(props.onAdoptRemote).toHaveBeenCalled());
-    const [data, updatedAt] = (props.onAdoptRemote as Mock).mock.calls[0] as [
-      StorageData,
-      string,
-    ];
+    const [data] = (props.onAdoptRemote as Mock).mock.calls[0] as [StorageData];
     expect(data.tasks).toEqual([remoteTask]);
-    expect(updatedAt).toBe('2026-12-03T00:00:00.000Z');
+    expect(data.updatedAt).toBe('2026-12-03T00:00:00.000Z');
     expect(client.upsertUserData).not.toHaveBeenCalled();
   });
 
@@ -125,6 +122,46 @@ describe('useCloudSync の初回同期', () => {
     await waitFor(() => expect(props.onAdoptRemote).toHaveBeenCalled());
   });
 
+  it('更新日時がないローカルデータの初回アップロードでは、アップロードした日時が刻まれる', async () => {
+    const client = fakeClient();
+    const props = { ...baseProps(client), data: storageData([localTask], null) };
+    renderHook(() => useCloudSync(props));
+    await waitFor(() => expect(client.upsertUserData).toHaveBeenCalled());
+    expect(props.onAdoptRemote).toHaveBeenCalled();
+    const [adopted] = (props.onAdoptRemote as Mock).mock.calls[0] as [StorageData];
+    expect(adopted.tasks).toEqual([localTask]);
+    expect(adopted.updatedAt).not.toBeNull();
+    const [, row] = client.upsertUserData.mock.calls[0];
+    expect(row.updatedAt).toBe(adopted.updatedAt);
+  });
+
+  it('クラウドのデータを解釈できない場合は、どちらにも触らず同期を中止する', async () => {
+    const client = fakeClient();
+    client.fetchUserData.mockResolvedValue({
+      schemaVersion: 99,
+      data: { version: 99, tasks: [] },
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const props = baseProps(client);
+    renderHook(() => useCloudSync(props));
+    await waitFor(() => expect(client.fetchUserData).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(client.upsertUserData).not.toHaveBeenCalled();
+    expect(props.onAdoptRemote).not.toHaveBeenCalled();
+  });
+
+  it('クラウドの取得に失敗しても例外にならず、ローカルはそのまま使える', async () => {
+    const client = fakeClient();
+    client.fetchUserData.mockRejectedValue(new Error('network error'));
+    const props = baseProps(client);
+    const { result } = renderHook(() => useCloudSync(props));
+    await waitFor(() => expect(client.fetchUserData).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(result.current.conflict).toBeNull();
+    expect(client.upsertUserData).not.toHaveBeenCalled();
+    expect(props.onAdoptRemote).not.toHaveBeenCalled();
+  });
+
   it('更新日時が比較できない場合は競合になり、解決するまで何もしない', async () => {
     const client = fakeClient();
     client.fetchUserData.mockResolvedValue(remoteRow([remoteTask], '2026-12-01T00:00:00.000Z'));
@@ -146,8 +183,9 @@ describe('useCloudSync の初回同期', () => {
     });
     expect(result.current.conflict).toBeNull();
     expect(props.onAdoptRemote).toHaveBeenCalled();
-    const [, updatedAt] = (props.onAdoptRemote as Mock).mock.calls[0] as [StorageData, string];
-    expect(updatedAt).toBe('2026-12-01T00:00:00.000Z');
+    const [data] = (props.onAdoptRemote as Mock).mock.calls[0] as [StorageData];
+    expect(data.tasks).toEqual([remoteTask]);
+    expect(data.updatedAt).toBe('2026-12-01T00:00:00.000Z');
   });
 
   it('競合でローカルを選ぶとローカルのデータがアップロードされる', async () => {
@@ -161,10 +199,11 @@ describe('useCloudSync の初回同期', () => {
     });
     expect(result.current.conflict).toBeNull();
     expect(client.upsertUserData).toHaveBeenCalled();
-    expect(props.onAdoptRemote).not.toHaveBeenCalledWith(
-      expect.objectContaining({ tasks: [remoteTask] }),
-      expect.anything(),
-    );
+    // クラウドのデータが取り込まれていないこと（adopt が呼ばれてもローカルのデータであること）
+    const adoptCalls = (props.onAdoptRemote as Mock).mock.calls as [StorageData][];
+    for (const [adopted] of adoptCalls) {
+      expect(adopted.tasks).not.toEqual([remoteTask]);
+    }
   });
 });
 
