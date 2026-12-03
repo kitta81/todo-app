@@ -14,7 +14,13 @@ export const STORAGE_KEY = 'todo-app-tasks';
 export const THEME_KEY = 'todo-app-theme';
 export const ACTIVE_LIST_KEY = 'todo-app-active-list';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+
+// 更新日時の検証。日時として解釈できる文字列ならそのまま、そうでなければ null（不明）
+function parseUpdatedAt(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return Number.isNaN(Date.parse(value)) ? null : value;
+}
 
 function isRepeat(value: unknown): value is Repeat {
   return value === 'daily' || value === 'weekly' || value === 'monthly';
@@ -79,14 +85,14 @@ export function parseStorageJson(raw: string): StorageData | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      // バージョン0（旧形式）: 配列をそのまま検証して取り込む
-      return { tasks: (parsed as unknown[]).filter(isTask), lists: defaultLists() };
+      // バージョン0（旧形式）: 配列をそのまま検証して取り込む。更新日時は不明
+      return { tasks: (parsed as unknown[]).filter(isTask), lists: defaultLists(), updatedAt: null };
     }
     if (typeof parsed === 'object' && parsed !== null) {
       const data = parsed as Partial<TaskStorage>;
       if (Array.isArray(data.tasks)) {
         const tasks = (data.tasks as unknown[]).filter(isTask);
-        if (data.version === SCHEMA_VERSION) {
+        if (data.version === SCHEMA_VERSION || data.version === 4) {
           const lists = Array.isArray(data.lists) ? (data.lists as unknown[]).filter(isList) : [];
           // デフォルトリストは常に選択肢に残す（インポートデータに含まれない場合に補う）
           const hasInbox = lists.some((l) => l.id === DEFAULT_LIST_ID);
@@ -97,11 +103,13 @@ export function parseStorageJson(raw: string): StorageData | null {
               ? { ...t, listId: undefined }
               : t,
           );
-          return { tasks: normalized, lists: validLists };
+          // 更新日時は v5 でのみ記録される。v4 以前は不明（null）
+          const updatedAt = data.version === SCHEMA_VERSION ? parseUpdatedAt(data.updatedAt) : null;
+          return { tasks: normalized, lists: validLists, updatedAt };
         }
-        // v1〜v3 → v4 の移行: リスト概念がなかったため全タスクをデフォルトリスト所属とする
+        // v1〜v3 → v5 の移行: リスト概念がなかったため全タスクをデフォルトリスト所属とする
         if (data.version === 1 || data.version === 2 || data.version === 3) {
-          return { tasks, lists: defaultLists() };
+          return { tasks, lists: defaultLists(), updatedAt: null };
         }
       }
     }
@@ -121,10 +129,10 @@ export function parseTasksJson(raw: string): Task[] | null {
 export function loadStorageData(): StorageData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { tasks: [], lists: defaultLists() };
-    return parseStorageJson(raw) ?? { tasks: [], lists: defaultLists() };
+    if (!raw) return { tasks: [], lists: defaultLists(), updatedAt: null };
+    return parseStorageJson(raw) ?? { tasks: [], lists: defaultLists(), updatedAt: null };
   } catch {
-    return { tasks: [], lists: defaultLists() };
+    return { tasks: [], lists: defaultLists(), updatedAt: null };
   }
 }
 
@@ -132,12 +140,20 @@ export function loadTasks(): Task[] {
   return loadStorageData().tasks;
 }
 
-export function serializeTasks(tasks: Task[], lists: TaskList[] = defaultLists()): string {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
+export function serializeTasks(
+  tasks: Task[],
+  lists: TaskList[] = defaultLists(),
+  updatedAt: string = new Date().toISOString(),
+): string {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists, updatedAt };
   return JSON.stringify(data, null, 2);
 }
 
-export function saveTasks(tasks: Task[], lists: TaskList[] = defaultLists()): void {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
+export function saveTasks(
+  tasks: Task[],
+  lists: TaskList[] = defaultLists(),
+  updatedAt: string = new Date().toISOString(),
+): void {
+  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists, updatedAt };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }

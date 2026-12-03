@@ -155,7 +155,7 @@ describe('localStorage への永続化', () => {
       version: number;
       tasks: Task[];
     };
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(5);
     expect(saved.tasks).toHaveLength(1);
     expect(saved.tasks[0].text).toBe('保存されるタスク');
     first.unmount();

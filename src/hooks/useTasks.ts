@@ -52,6 +52,8 @@ export function useTasks() {
   // action は Undo バーの文言（削除しました／インポートしました）の出し分けに使う
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // データ全体の最終更新日時。クラウド同期の競合解決（last-write-wins）に使う
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(storageData.updatedAt);
 
   useEffect(() => {
     if (undoSnapshot === null) return;
@@ -65,8 +67,13 @@ export function useTasks() {
       isFirstRender.current = false;
       return;
     }
+    const updatedAt = new Date().toISOString();
     try {
-      saveTasks(tasks, lists);
+      saveTasks(tasks, lists, updatedAt);
+      // 保存した日時と state を一致させるための同期（外部システムである localStorage の鏡像）。
+      // 日時は保存処理の中でしか確定しないため、この effect 内での setState が必要
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDataUpdatedAt(updatedAt);
     } catch {
       // 保存に失敗してもアプリは動き続ける（容量超過など）
     }
@@ -322,6 +329,7 @@ export function useTasks() {
   return {
     tasks,
     lists,
+    dataUpdatedAt,
     activeListId,
     setActiveListId,
     undoSnapshot,
