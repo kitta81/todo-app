@@ -62,12 +62,15 @@ export function useTasks() {
   }, [undoSnapshot]);
 
   const isFirstRender = useRef(true);
+  // インポート等で「保存時に使う更新日時」が指定された場合に保持する。次の保存で優先して使う
+  const pendingUpdatedAt = useRef<string | null>(null);
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    const updatedAt = new Date().toISOString();
+    const updatedAt = pendingUpdatedAt.current ?? new Date().toISOString();
+    pendingUpdatedAt.current = null;
     try {
       saveTasks(tasks, lists, updatedAt);
       // 保存した日時と state を一致させるための同期（外部システムである localStorage の鏡像）。
@@ -279,6 +282,8 @@ export function useTasks() {
       }
       setImportError(null);
       setUndoSnapshot({ tasks, lists, action: 'import' });
+      // インポート元の更新日時を引き継ぐ（v5 ファイルの場合）。なければ次の保存で現在時刻が付く
+      pendingUpdatedAt.current = imported.updatedAt;
       setTasks(imported.tasks);
       setLists(imported.lists);
       setActiveListId('all');

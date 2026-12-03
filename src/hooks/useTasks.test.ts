@@ -152,4 +152,27 @@ describe('useTasks', () => {
     expect(saved.version).toBe(5);
     expect(saved.updatedAt).toBe(result.current.dataUpdatedAt);
   });
+
+  it('v5 ファイルをインポートすると、ファイルの updatedAt が保持される', async () => {
+    const { result } = renderHook(() => useTasks());
+    const file = new File(
+      [
+        JSON.stringify({
+          version: 5,
+          updatedAt: '2026-11-20T08:30:00.000Z',
+          tasks: [{ id: 'a', text: '取り込んだタスク', done: false }],
+          lists: [{ id: 'inbox', name: 'デフォルト' }],
+        }),
+      ],
+      'tasks.json',
+      { type: 'application/json' },
+    );
+    await act(async () => {
+      await result.current.importTasks(file);
+    });
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.dataUpdatedAt).toBe('2026-11-20T08:30:00.000Z');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { updatedAt?: string };
+    expect(saved.updatedAt).toBe('2026-11-20T08:30:00.000Z');
+  });
 });
