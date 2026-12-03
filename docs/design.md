@@ -10,21 +10,20 @@
 
 ## 2. 主要モジュールと責務
 
-現状、アプリ本体は `src/App.tsx` に集約されている。ファイル内では次の責務に分かれている。
+アプリ本体は責務ごとにモジュール分割されている。
 
-| 領域 | 主な要素 | 責務 |
+| ファイル | 主な要素 | 責務 |
 | --- | --- | --- |
-| 型定義 | `Task` / `Subtask` / `TaskList` / `TaskStorage` など | 保存データと画面で扱うデータの形を定義する |
-| 検証 | `isTask` / `isSubtask` / `isList` / `isPriority` / `isRepeat` | 外部データ（保存データ・インポート）の型ガード。不正な要素を弾く |
-| 永続化 | `loadStorageData` / `parseStorageJson` / `parseTasksJson` / `saveTasks` / `serializeTasks` | localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
-| 集計・計算 | `computeTaskStats` / `nextDueDate` / `todayString` / `parseTags` | 統計集計、繰り返しの次回期限計算、日付とタグ入力の正規化 |
-| 画面 | `App` コンポーネント | 状態保持、絞り込み・並び替えの導出、Mantine コンポーネントによる描画、イベント処理 |
+| `src/domain/types.ts` | `Task` / `Subtask` / `TaskList` / `TaskStorage` など | 保存データと画面で扱うデータの形の定義、表示用の定数（優先度・繰り返し・リストの既定値） |
+| `src/domain/storage.ts` | `parseStorageJson` / `parseTasksJson` / `loadStorageData` / `saveTasks` / `serializeTasks` / `loadTheme` | 外部データの検証（型ガード）、localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
+| `src/domain/logic.ts` | `computeTaskStats` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
+| `src/App.tsx` | `App` コンポーネント | 状態保持、Mantine コンポーネントによる描画、イベント処理 |
 
 - `src/main.tsx`: エントリポイント。Mantine のスタイルを読み込み、`App` を `React.StrictMode` で描画する
-- `src/App.test.tsx`: 単体テスト（後述）
+- テスト: `src/App.test.tsx`（画面を通した統合テスト）と `src/domain/*.test.ts`（純粋関数の単体テスト）。テストは対象モジュールの隣に同居させる
 - `e2e/`: E2E テスト（Playwright）
 
-モジュールを分割する場合は、この責務の境界に沿って分けること。
+モジュールを追加・分割する場合は、この責務の境界に沿って分けること（配置ルールは [AGENTS.md](../AGENTS.md) の「ファイル配置」参照）。
 
 ## 3. 状態管理と永続化
 
@@ -43,7 +42,7 @@
 
 ## 4. テスト構成
 
-- 単体テスト: Vitest + React Testing Library（jsdom 環境）。`src/App.test.tsx` に集約されている
+- 単体テスト: Vitest + React Testing Library（jsdom 環境）。画面を通した統合テストは `src/App.test.tsx`、純粋関数の単体テストは対象モジュールの隣（`src/domain/*.test.ts`）に置く
   - 書き方の規約は [AGENTS.md](../AGENTS.md) の「テスト要件」と TDD の進め方に従う
 - カバレッジ: v8 プロバイダで計測し、全項目（statements / branches / functions / lines）90% の閾値をゲートとする。対象は `src/` 配下で、エントリポイント・テスト補助・型定義ファイルは除外する
 - E2E テスト: Playwright（Chromium）。ビルド＋プレビューサーバーに対して実行し、CI で回す
