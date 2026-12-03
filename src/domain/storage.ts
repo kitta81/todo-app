@@ -70,7 +70,7 @@ export function loadTheme(): Theme {
     // localStorage にアクセスできない環境では OS 設定に従う
   }
   if (saved === 'dark' || saved === 'light') return saved;
-  if (typeof window.matchMedia !== 'function') return 'light';
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
