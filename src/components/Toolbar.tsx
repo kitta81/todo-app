@@ -1,6 +1,8 @@
+import { useRef } from 'react';
 import type { RefObject } from 'react';
 import { ActionIcon, Button, Group, Menu, NativeSelect, Text, TextInput } from '@mantine/core';
 import type { Filter, SortKey } from '../domain/types';
+import type { ViewSettings } from '../hooks/useViewSettings';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'すべて' },
@@ -16,58 +18,32 @@ const SORTS: { key: SortKey; label: string }[] = [
 
 interface ToolbarProps {
   remaining: number;
-  filter: Filter;
-  onFilterChange: (filter: Filter) => void;
-  todayOnly: boolean;
-  onToggleTodayOnly: () => void;
+  view: ViewSettings;
   onClearCompleted: () => void;
   clearCompletedDisabled: boolean;
-  searchOpen: boolean;
-  onToggleSearch: () => void;
-  query: string;
-  onQueryChange: (value: string) => void;
   searchRef: RefObject<HTMLInputElement | null>;
   allTags: string[];
-  tagFilter: string;
-  onTagFilterChange: (value: string) => void;
-  sort: SortKey;
-  onSortChange: (sort: SortKey) => void;
-  showStats: boolean;
-  onToggleStats: () => void;
   onExport: () => void;
-  onImportClick: () => void;
-  fileInputRef: RefObject<HTMLInputElement | null>;
   onImportFile: (file: File | null) => void;
   importError: string | null;
 }
 
-// 残り件数、絞り込み・検索・並び替え・統計・エクスポート/インポートのツールバー
+// 残り件数、絞り込み・検索・並び替え・統計・エクスポート/インポートのツールバー。
+// 表示設定の状態は useViewSettings フックから受け取り、インポート用ファイル入力の ref は内部で管理する
 export function Toolbar({
   remaining,
-  filter,
-  onFilterChange,
-  todayOnly,
-  onToggleTodayOnly,
+  view,
   onClearCompleted,
   clearCompletedDisabled,
-  searchOpen,
-  onToggleSearch,
-  query,
-  onQueryChange,
   searchRef,
   allTags,
-  tagFilter,
-  onTagFilterChange,
-  sort,
-  onSortChange,
-  showStats,
-  onToggleStats,
   onExport,
-  onImportClick,
-  fileInputRef,
   onImportFile,
   importError,
 }: ToolbarProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { filter, todayOnly, query, tagFilter, sort, searchOpen, showStats } = view;
+
   return (
     <>
       <Text role="status" mt="md">
@@ -81,7 +57,7 @@ export function Toolbar({
             size="sm"
             variant={filter === f.key ? 'filled' : 'default'}
             aria-pressed={filter === f.key}
-            onClick={() => onFilterChange(f.key)}
+            onClick={() => view.setFilter(f.key)}
           >
             {f.label}
           </Button>
@@ -92,7 +68,7 @@ export function Toolbar({
           variant={todayOnly ? 'filled' : 'default'}
           aria-pressed={todayOnly}
           aria-label="今日のタスクのみ表示"
-          onClick={onToggleTodayOnly}
+          onClick={view.toggleTodayOnly}
         >
           今日のタスク
         </Button>
@@ -109,7 +85,7 @@ export function Toolbar({
         <ActionIcon
           variant={searchOpen || query !== '' ? 'filled' : 'default'}
           size="lg"
-          onClick={onToggleSearch}
+          onClick={view.toggleSearchOpen}
           aria-label={searchOpen ? '検索を閉じる' : '検索を開く'}
           aria-expanded={searchOpen}
         >
@@ -118,7 +94,7 @@ export function Toolbar({
         {(allTags.length > 0 || tagFilter !== '') && (
           <NativeSelect
             value={tagFilter}
-            onChange={(e) => onTagFilterChange(e.target.value)}
+            onChange={(e) => view.setTagFilter(e.target.value)}
             aria-label="タグで絞り込み"
             size="sm"
             data={[
@@ -145,7 +121,7 @@ export function Toolbar({
             {SORTS.map((s) => (
               <Menu.Item
                 key={s.key}
-                onClick={() => onSortChange(s.key)}
+                onClick={() => view.setSort(s.key)}
                 rightSection={sort === s.key ? '✓' : undefined}
               >
                 {s.label}
@@ -156,7 +132,7 @@ export function Toolbar({
         <ActionIcon
           variant="default"
           size="lg"
-          onClick={onToggleStats}
+          onClick={view.toggleShowStats}
           aria-label="統計を表示"
           aria-expanded={showStats}
         >
@@ -170,7 +146,7 @@ export function Toolbar({
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Item onClick={onExport}>エクスポート</Menu.Item>
-            <Menu.Item onClick={onImportClick}>インポート</Menu.Item>
+            <Menu.Item onClick={() => fileInputRef.current?.click()}>インポート</Menu.Item>
           </Menu.Dropdown>
         </Menu>
       </Group>
@@ -178,7 +154,7 @@ export function Toolbar({
         <TextInput
           ref={searchRef}
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+          onChange={(e) => view.setQuery(e.target.value)}
           placeholder="キーワードで絞り込み"
           aria-label="検索"
           size="md"
@@ -189,7 +165,7 @@ export function Toolbar({
                 variant="subtle"
                 size="sm"
                 aria-label="検索をクリア"
-                onClick={() => onQueryChange('')}
+                onClick={() => view.setQuery('')}
               >
                 ×
               </ActionIcon>

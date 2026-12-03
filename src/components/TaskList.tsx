@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Badge,
@@ -19,6 +20,7 @@ import {
   REPEATS,
 } from '../domain/types';
 import { isDueToday, isOverdue } from '../domain/logic';
+import type { EditTaskValues } from '../hooks/useTasks';
 
 interface TaskListProps {
   tasks: Task[];
@@ -26,74 +28,89 @@ interface TaskListProps {
   today: string;
   activeListId: string;
   lists: TaskListData[];
-  editingId: string | null;
-  editText: string;
-  onEditTextChange: (value: string) => void;
-  editDue: string;
-  onEditDueChange: (value: string) => void;
-  editPriority: Priority | '';
-  onEditPriorityChange: (value: Priority | '') => void;
-  editTags: string;
-  onEditTagsChange: (value: string) => void;
-  editRepeat: Repeat | '';
-  onEditRepeatChange: (value: Repeat | '') => void;
-  onStartEdit: (task: Task) => void;
-  onSaveEdit: (id: string) => void;
-  onCancelEdit: () => void;
+  // 編集中かどうかを親へ通知する（キーボードショートカットの抑止に使う）
+  onEditingChange: (editing: boolean) => void;
+  onUpdateTask: (id: string, values: EditTaskValues) => void;
   onToggleTask: (id: string) => void;
   onTogglePin: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onMoveTask: (id: string, direction: -1 | 1) => void;
-  dragId: string | null;
-  onDragStart: (id: string) => void;
-  onDragEnd: () => void;
-  onDrop: (targetId: string) => void;
-  expandedSubtasks: string[];
-  onToggleSubtasks: (id: string) => void;
-  subInputs: Record<string, string>;
-  onSubInputChange: (taskId: string, value: string) => void;
-  onAddSubtask: (taskId: string) => void;
+  onReorder: (draggedId: string, targetId: string) => void;
+  // 追加できたら true を返す（入力欄のクリアは TaskList 側で行う）
+  onAddSubtask: (taskId: string, text: string) => boolean;
   onToggleSubtask: (taskId: string, subId: string) => void;
   onDeleteSubtask: (taskId: string, subId: string) => void;
 }
 
-// タスク一覧。各行には編集フォームとサブタスク欄も含む
+// タスク一覧。各行の編集フォーム・サブタスク欄・ドラッグ状態はこのコンポーネントの中で管理する
 export function TaskList({
   tasks,
   sort,
   today,
   activeListId,
   lists,
-  editingId,
-  editText,
-  onEditTextChange,
-  editDue,
-  onEditDueChange,
-  editPriority,
-  onEditPriorityChange,
-  editTags,
-  onEditTagsChange,
-  editRepeat,
-  onEditRepeatChange,
-  onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
+  onEditingChange,
+  onUpdateTask,
   onToggleTask,
   onTogglePin,
   onDeleteTask,
   onMoveTask,
-  dragId,
-  onDragStart,
-  onDragEnd,
-  onDrop,
-  expandedSubtasks,
-  onToggleSubtasks,
-  subInputs,
-  onSubInputChange,
+  onReorder,
   onAddSubtask,
   onToggleSubtask,
   onDeleteSubtask,
 }: TaskListProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editPriority, setEditPriority] = useState<Priority | ''>('');
+  const [editTags, setEditTags] = useState('');
+  const [editRepeat, setEditRepeat] = useState<Repeat | ''>('');
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
+  const [subInputs, setSubInputs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    onEditingChange(editingId !== null);
+  }, [editingId, onEditingChange]);
+
+  const startEdit = (task: Task) => {
+    setEditingId(task.id);
+    setEditText(task.text);
+    setEditDue(task.due ?? '');
+    setEditPriority(task.priority ?? '');
+    setEditTags((task.tags ?? []).join(', '));
+    setEditRepeat(task.repeat ?? '');
+  };
+
+  const saveEdit = (id: string) => {
+    onUpdateTask(id, {
+      text: editText,
+      due: editDue,
+      priority: editPriority,
+      tagsInput: editTags,
+      repeat: editRepeat,
+    });
+    setEditingId(null);
+  };
+
+  const handleDrop = (targetId: string) => {
+    if (dragId !== null) onReorder(dragId, targetId);
+    setDragId(null);
+  };
+
+  const toggleSubtasksOpen = (id: string) => {
+    setExpandedSubtasks((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleAddSubtask = (taskId: string) => {
+    if (onAddSubtask(taskId, subInputs[taskId] ?? '')) {
+      setSubInputs((prev) => ({ ...prev, [taskId]: '' }));
+    }
+  };
+
   return (
     <Stack component="ul" gap="xs" style={{ margin: '16px 0 0', padding: 0, listStyle: 'none' }}>
       {tasks.map((task, index) => (
@@ -104,10 +121,10 @@ export function TaskList({
           p="sm"
           radius="md"
           draggable={sort === 'manual'}
-          onDragStart={() => onDragStart(task.id)}
-          onDragEnd={onDragEnd}
+          onDragStart={() => setDragId(task.id)}
+          onDragEnd={() => setDragId(null)}
           onDragOver={(e) => e.preventDefault()}
-          onDrop={() => onDrop(task.id)}
+          onDrop={() => handleDrop(task.id)}
           style={dragId === task.id ? { opacity: 0.5 } : undefined}
         >
           <Stack gap={6}>
@@ -125,14 +142,14 @@ export function TaskList({
                     if (e.nativeEvent.isComposing) return;
                     if (e.key === 'Enter') {
                       if ((e.target as HTMLElement).tagName === 'BUTTON') return;
-                      onSaveEdit(task.id);
+                      saveEdit(task.id);
                     }
-                    if (e.key === 'Escape') onCancelEdit();
+                    if (e.key === 'Escape') setEditingId(null);
                   }}
                 >
                   <TextInput
                     value={editText}
-                    onChange={(e) => onEditTextChange(e.target.value)}
+                    onChange={(e) => setEditText(e.target.value)}
                     aria-label={`${task.text} の編集`}
                     autoFocus
                     size="md"
@@ -141,14 +158,14 @@ export function TaskList({
                     <TextInput
                       type="date"
                       value={editDue}
-                      onChange={(e) => onEditDueChange(e.target.value)}
+                      onChange={(e) => setEditDue(e.target.value)}
                       aria-label={`${task.text} の期限の編集`}
                       size="md"
                       style={{ flex: '1 1 45%' }}
                     />
                     <NativeSelect
                       value={editPriority}
-                      onChange={(e) => onEditPriorityChange(e.target.value as Priority | '')}
+                      onChange={(e) => setEditPriority(e.target.value as Priority | '')}
                       aria-label={`${task.text} の優先度の編集`}
                       size="md"
                       style={{ flex: '1 1 45%' }}
@@ -164,7 +181,7 @@ export function TaskList({
                   <Group gap="xs" wrap="wrap">
                     <NativeSelect
                       value={editRepeat}
-                      onChange={(e) => onEditRepeatChange(e.target.value as Repeat | '')}
+                      onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
                       aria-label={`${task.text} の繰り返しの編集`}
                       size="md"
                       style={{ flex: '1 1 45%' }}
@@ -175,7 +192,7 @@ export function TaskList({
                     />
                     <TextInput
                       value={editTags}
-                      onChange={(e) => onEditTagsChange(e.target.value)}
+                      onChange={(e) => setEditTags(e.target.value)}
                       aria-label={`${task.text} のタグの編集`}
                       placeholder="タグ（カンマ区切り）"
                       size="md"
@@ -183,10 +200,15 @@ export function TaskList({
                     />
                   </Group>
                   <Group gap="xs">
-                    <Button type="button" size="sm" onClick={() => onSaveEdit(task.id)}>
+                    <Button type="button" size="sm" onClick={() => saveEdit(task.id)}>
                       保存
                     </Button>
-                    <Button type="button" size="sm" variant="default" onClick={onCancelEdit}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      onClick={() => setEditingId(null)}
+                    >
                       キャンセル
                     </Button>
                   </Group>
@@ -194,7 +216,7 @@ export function TaskList({
               ) : (
                 <>
                   <Text
-                    onDoubleClick={() => onStartEdit(task)}
+                    onDoubleClick={() => startEdit(task)}
                     td={task.done ? 'line-through' : undefined}
                     c={task.done ? 'dimmed' : undefined}
                     style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere' }}
@@ -243,7 +265,7 @@ export function TaskList({
                       type="button"
                       size="sm"
                       variant="default"
-                      onClick={() => onStartEdit(task)}
+                      onClick={() => startEdit(task)}
                       aria-label={`${task.text} を編集`}
                     >
                       編集
@@ -318,7 +340,7 @@ export function TaskList({
                     type="button"
                     size="xs"
                     variant="subtle"
-                    onClick={() => onToggleSubtasks(task.id)}
+                    onClick={() => toggleSubtasksOpen(task.id)}
                     aria-label={`${task.text} のサブタスク`}
                     aria-expanded={expandedSubtasks.includes(task.id)}
                   >
@@ -358,10 +380,12 @@ export function TaskList({
                     <Group gap="xs" wrap="nowrap">
                       <TextInput
                         value={subInputs[task.id] ?? ''}
-                        onChange={(e) => onSubInputChange(task.id, e.target.value)}
+                        onChange={(e) =>
+                          setSubInputs((prev) => ({ ...prev, [task.id]: e.target.value }))
+                        }
                         onKeyDown={(e) => {
                           if (e.nativeEvent.isComposing) return;
-                          if (e.key === 'Enter') onAddSubtask(task.id);
+                          if (e.key === 'Enter') handleAddSubtask(task.id);
                         }}
                         placeholder="サブタスクを入力"
                         aria-label={`${task.text} の新しいサブタスク`}
@@ -371,7 +395,7 @@ export function TaskList({
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => onAddSubtask(task.id)}
+                        onClick={() => handleAddSubtask(task.id)}
                         aria-label={`${task.text} にサブタスクを追加`}
                       >
                         追加
