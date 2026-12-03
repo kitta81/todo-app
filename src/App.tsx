@@ -2,29 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   ActionIcon,
-  Badge,
   Button,
-  Checkbox,
-  Collapse,
   Container,
   Group,
   MantineProvider,
-  Menu,
-  NativeSelect,
   Paper,
   Stack,
   Text,
-  TextInput,
   Title,
 } from '@mantine/core';
 import type { Filter, Priority, Repeat, SortKey, Task, Theme } from './domain/types';
-import {
-  DEFAULT_LIST_ID,
-  DEFAULT_LIST_NAME,
-  PRIORITIES,
-  PRIORITY_COLORS,
-  REPEATS,
-} from './domain/types';
 import {
   compareTasks,
   computeTaskStats,
@@ -36,18 +23,11 @@ import {
 } from './domain/logic';
 import { THEME_KEY, loadTheme } from './domain/storage';
 import { useTasks } from './hooks/useTasks';
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'すべて' },
-  { key: 'active', label: '未完了' },
-  { key: 'done', label: '完了済み' },
-];
-
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'manual', label: '登録順' },
-  { key: 'due', label: '期限順' },
-  { key: 'priority', label: '優先度順' },
-];
+import { ListManager } from './components/ListManager';
+import { StatsPanel } from './components/StatsPanel';
+import { TaskForm } from './components/TaskForm';
+import { TaskList } from './components/TaskList';
+import { Toolbar } from './components/Toolbar';
 
 export default function App() {
   const {
@@ -211,6 +191,11 @@ export default function App() {
     setDragId(null);
   };
 
+  const handleSelectList = (id: string) => {
+    setActiveListId(id);
+    setRenaming(false);
+  };
+
   const handleAddList = () => {
     if (addList(newListName) !== null) {
       setNewListName('');
@@ -307,352 +292,74 @@ export default function App() {
             </Stack>
           </Paper>
         )}
-        <form onSubmit={handleAddTask}>
-          <Group align="flex-end" grow={false} wrap="wrap">
-            <TextInput
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="やることを入力"
-              aria-label="やること"
-              size="md"
-              style={{ flex: '1 1 160px' }}
-            />
-            <Button type="submit" w={{ base: '100%', sm: 'auto' }}>
-              追加
-            </Button>
-          </Group>
-          <Button
-            type="button"
-            variant="subtle"
-            size="sm"
-            mt="xs"
-            onClick={() => setShowAddDetails((prev) => !prev)}
-            aria-expanded={showAddDetails}
-          >
-            詳細設定 {showAddDetails ? '▴' : '▸'}
-            {hasAddDetails && !showAddDetails ? '（入力あり）' : ''}
-          </Button>
-          <Collapse expanded={showAddDetails} transitionDuration={0}>
-            <Group align="flex-end" grow={false} wrap="wrap" mt="xs">
-              <TextInput
-                type="date"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-                aria-label="期限"
-                size="md"
-                style={{ flex: '1 1 45%' }}
-              />
-              <NativeSelect
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as Priority | '')}
-                aria-label="優先度"
-                size="md"
-                style={{ flex: '1 1 45%' }}
-                data={[
-                  { value: '', label: '優先度なし' },
-                  ...PRIORITIES.map((p) => ({ value: p.key, label: `優先度：${p.label}` })),
-                ]}
-              />
-              <NativeSelect
-                value={repeat}
-                onChange={(e) => setRepeat(e.target.value as Repeat | '')}
-                aria-label="繰り返し"
-                size="md"
-                style={{ flex: '1 1 45%' }}
-                data={[
-                  { value: '', label: '繰り返しなし' },
-                  ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
-                ]}
-              />
-              <TextInput
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="タグ（カンマ区切り）"
-                aria-label="タグ"
-                size="md"
-                style={{ flex: '1 1 45%' }}
-              />
-            </Group>
-          </Collapse>
-        </form>
-        <Group role="group" aria-label="リスト切り替え" mt="md" gap="xs">
-          <Button
-            size="sm"
-            variant={activeListId === 'all' ? 'filled' : 'default'}
-            aria-pressed={activeListId === 'all'}
-            onClick={() => {
-              setActiveListId('all');
-              setRenaming(false);
-            }}
-          >
-            すべてのリスト（{tasks.length}）
-          </Button>
-          {lists.map((l) => (
-            <Button
-              key={l.id}
-              size="sm"
-              variant={activeListId === l.id ? 'filled' : 'default'}
-              aria-pressed={activeListId === l.id}
-              aria-label={`リスト：${l.name}`}
-              onClick={() => {
-                setActiveListId(l.id);
-                setRenaming(false);
-              }}
-            >
-              {l.name}（{listCount(l.id)}）
-            </Button>
-          ))}
-          <Button
-            size="sm"
-            variant="subtle"
-            onClick={() => setManageLists((prev) => !prev)}
-            aria-expanded={manageLists}
-          >
-            リストを管理 {manageLists ? '▴' : '▸'}
-          </Button>
-        </Group>
-        <Collapse expanded={manageLists} transitionDuration={0}>
-          <Group mt="xs" gap="xs" align="flex-end">
-            <TextInput
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter') handleAddList();
-              }}
-              placeholder="新しいリスト名"
-              aria-label="新しいリスト名"
-              size="sm"
-              style={{ flex: '1 1 140px', minWidth: 0 }}
-            />
-            <Button size="sm" variant="default" onClick={handleAddList}>
-              リストを追加
-            </Button>
-            {activeListId !== 'all' && !renaming && (
-              <Button size="sm" variant="default" onClick={startRenameList}>
-                リスト名を変更
-              </Button>
-            )}
-            {activeListId !== 'all' && activeListId !== DEFAULT_LIST_ID && !renaming && (
-              <Button size="sm" variant="subtle" color="red" onClick={handleDeleteList}>
-                リストを削除
-              </Button>
-            )}
-          </Group>
-          {renaming && (
-            <Group mt="xs" gap="xs" align="flex-end">
-              <TextInput
-                value={renameInput}
-                onChange={(e) => setRenameInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return;
-                  if (e.key === 'Enter') saveRenameList();
-                  if (e.key === 'Escape') setRenaming(false);
-                }}
-                aria-label="リスト名の編集"
-                size="sm"
-                autoFocus
-                style={{ flex: '1 1 140px', minWidth: 0 }}
-              />
-              <Button size="sm" onClick={saveRenameList}>
-                保存
-              </Button>
-              <Button size="sm" variant="default" onClick={() => setRenaming(false)}>
-                キャンセル
-              </Button>
-            </Group>
-          )}
-        </Collapse>
-        <Text role="status" mt="md">
-          残り {remaining} 件
-        </Text>
-        <Group role="group" aria-label="ツールバー" mt="sm" gap="xs" align="center">
-          {FILTERS.map((f) => (
-            <Button
-              key={f.key}
-              type="button"
-              size="sm"
-              variant={filter === f.key ? 'filled' : 'default'}
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </Button>
-          ))}
-          <Button
-            type="button"
-            size="sm"
-            variant={todayOnly ? 'filled' : 'default'}
-            aria-pressed={todayOnly}
-            aria-label="今日のタスクのみ表示"
-            onClick={() => setTodayOnly((prev) => !prev)}
-          >
-            今日のタスク
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="subtle"
-            color="red"
-            onClick={clearCompleted}
-            disabled={completedCount === 0}
-          >
-            完了を消す
-          </Button>
-          <ActionIcon
-            variant={searchOpen || query !== '' ? 'filled' : 'default'}
-            size="lg"
-            onClick={() => setSearchOpen((prev) => !prev)}
-            aria-label={searchOpen ? '検索を閉じる' : '検索を開く'}
-            aria-expanded={searchOpen}
-          >
-            🔍
-          </ActionIcon>
-          {(allTags.length > 0 || tagFilter !== '') && (
-            <NativeSelect
-              value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
-              aria-label="タグで絞り込み"
-              size="sm"
-              data={[
-                { value: '', label: 'タグ：すべて' },
-                ...(tagFilter !== '' && !allTags.includes(tagFilter)
-                  ? [...allTags, tagFilter]
-                  : allTags
-                ).map((tag) => ({ value: tag, label: `タグ：${tag}` })),
-              ]}
-            />
-          )}
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                aria-label={`並び順：${SORTS.find((s) => s.key === sort)?.label ?? ''}`}
-              >
-                ⇅ {SORTS.find((s) => s.key === sort)?.label}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {SORTS.map((s) => (
-                <Menu.Item
-                  key={s.key}
-                  onClick={() => setSort(s.key)}
-                  rightSection={sort === s.key ? '✓' : undefined}
-                >
-                  {s.label}
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-          <ActionIcon
-            variant="default"
-            size="lg"
-            onClick={() => setShowStats((prev) => !prev)}
-            aria-label="統計を表示"
-            aria-expanded={showStats}
-          >
-            📊
-          </ActionIcon>
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <ActionIcon variant="default" size="lg" aria-label="その他">
-                ⋯
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={exportTasks}>エクスポート</Menu.Item>
-              <Menu.Item onClick={() => fileInputRef.current?.click()}>インポート</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-        {searchOpen && (
-          <TextInput
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="キーワードで絞り込み"
-            aria-label="検索"
-            size="md"
-            mt="xs"
-            rightSection={
-              query !== '' ? (
-                <ActionIcon
-                  variant="subtle"
-                  size="sm"
-                  aria-label="検索をクリア"
-                  onClick={() => setQuery('')}
-                >
-                  ×
-                </ActionIcon>
-              ) : undefined
-            }
-          />
-        )}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json"
-          hidden
-          aria-label="インポート"
-          onChange={(e) => {
-            void importTasks(e.target.files?.[0] ?? null);
-            e.target.value = '';
-          }}
+        <TaskForm
+          inputRef={inputRef}
+          input={input}
+          onInputChange={setInput}
+          due={due}
+          onDueChange={setDue}
+          priority={priority}
+          onPriorityChange={setPriority}
+          repeat={repeat}
+          onRepeatChange={setRepeat}
+          tagsInput={tagsInput}
+          onTagsInputChange={setTagsInput}
+          showDetails={showAddDetails}
+          onToggleDetails={() => setShowAddDetails((prev) => !prev)}
+          hasDetails={hasAddDetails}
+          onSubmit={handleAddTask}
         />
-        {importError !== null && (
-          <Text c="red" size="sm" role="alert" mt="xs">
-            {importError}
-          </Text>
-        )}
-        {showStats && stats && (
-          <Paper withBorder p="sm" radius="md" mt="sm" role="region" aria-label="統計情報">
-            <Stack gap={4}>
-              <Text size="sm">
-                合計 {stats.total} 件（完了 {stats.done} 件 ・ 未完了 {stats.active} 件）
-              </Text>
-              <Text size="sm">完了率 {stats.completionRate}%</Text>
-              <Text size="sm">
-                期限切れ {stats.overdue} 件 ・ 今日が期限 {stats.dueToday} 件 ・ 明日が期限{' '}
-                {stats.dueTomorrow} 件
-              </Text>
-              <Text size="sm">
-                未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件 ・
-                低 {stats.byPriority.low} 件 ・ なし {stats.noPriority} 件
-              </Text>
-              {stats.byTag.length > 0 && (
-                <Group gap="xs">
-                  {stats.byTag.map(({ tag, count }) => (
-                    <Badge key={tag} color="gray" variant="outline">
-                      #{tag} {count} 件
-                    </Badge>
-                  ))}
-                </Group>
-              )}
-            </Stack>
-          </Paper>
-        )}
-        {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0) && (
-          <Group gap="xs" mt="xs">
-            {overdueCount > 0 && (
-              <Badge color="red" variant="filled">
-                期限切れ {overdueCount} 件
-              </Badge>
-            )}
-            {dueTodayCount > 0 && (
-              <Badge color="orange" variant="filled">
-                今日が期限 {dueTodayCount} 件
-              </Badge>
-            )}
-            {dueTomorrowCount > 0 && (
-              <Badge color="yellow" variant="filled">
-                明日が期限 {dueTomorrowCount} 件
-              </Badge>
-            )}
-          </Group>
-        )}
+        <ListManager
+          lists={lists}
+          totalCount={tasks.length}
+          activeListId={activeListId}
+          onSelectList={handleSelectList}
+          listCount={listCount}
+          manageOpen={manageLists}
+          onToggleManage={() => setManageLists((prev) => !prev)}
+          newListName={newListName}
+          onNewListNameChange={setNewListName}
+          onAddList={handleAddList}
+          renaming={renaming}
+          renameInput={renameInput}
+          onRenameInputChange={setRenameInput}
+          onStartRename={startRenameList}
+          onSaveRename={saveRenameList}
+          onCancelRename={() => setRenaming(false)}
+          onDeleteList={handleDeleteList}
+        />
+        <Toolbar
+          remaining={remaining}
+          filter={filter}
+          onFilterChange={setFilter}
+          todayOnly={todayOnly}
+          onToggleTodayOnly={() => setTodayOnly((prev) => !prev)}
+          onClearCompleted={clearCompleted}
+          clearCompletedDisabled={completedCount === 0}
+          searchOpen={searchOpen}
+          onToggleSearch={() => setSearchOpen((prev) => !prev)}
+          query={query}
+          onQueryChange={setQuery}
+          searchRef={searchRef}
+          allTags={allTags}
+          tagFilter={tagFilter}
+          onTagFilterChange={setTagFilter}
+          sort={sort}
+          onSortChange={setSort}
+          showStats={showStats}
+          onToggleStats={() => setShowStats((prev) => !prev)}
+          onExport={exportTasks}
+          onImportClick={() => fileInputRef.current?.click()}
+          fileInputRef={fileInputRef}
+          onImportFile={importTasks}
+          importError={importError}
+        />
+        <StatsPanel
+          stats={stats}
+          overdueCount={overdueCount}
+          dueTodayCount={dueTodayCount}
+          dueTomorrowCount={dueTomorrowCount}
+        />
         {undoSnapshot !== null && (
           <Paper withBorder p="xs" radius="md" mb="md" role="alert">
             <Group justify="space-between">
@@ -665,311 +372,44 @@ export default function App() {
             </Group>
           </Paper>
         )}
-        <Stack
-          component="ul"
-          gap="xs"
-          style={{ margin: '16px 0 0', padding: 0, listStyle: 'none' }}
-        >
-          {visibleTasks.map((task) => (
-            <Paper
-              component="li"
-              key={task.id}
-              withBorder
-              p="sm"
-              radius="md"
-              draggable={sort === 'manual'}
-              onDragStart={() => setDragId(task.id)}
-              onDragEnd={() => setDragId(null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDrop(task.id)}
-              style={dragId === task.id ? { opacity: 0.5 } : undefined}
-            >
-              <Stack gap={6}>
-                <Group gap="sm" wrap="wrap">
-                  <Checkbox
-                    checked={task.done}
-                    onChange={() => toggleTask(task.id)}
-                    aria-label={`${task.text} を完了にする`}
-                  />
-                  {editingId === task.id ? (
-                    <Stack
-                      gap="xs"
-                      style={{ flex: 1, minWidth: 0 }}
-                      onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
-                        if (e.key === 'Enter') {
-                          if ((e.target as HTMLElement).tagName === 'BUTTON') return;
-                          saveEdit(task.id);
-                        }
-                        if (e.key === 'Escape') setEditingId(null);
-                      }}
-                    >
-                      <TextInput
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                        aria-label={`${task.text} の編集`}
-                        autoFocus
-                        size="md"
-                      />
-                      <Group gap="xs" wrap="wrap">
-                        <TextInput
-                          type="date"
-                          value={editDue}
-                          onChange={(e) => setEditDue(e.target.value)}
-                          aria-label={`${task.text} の期限の編集`}
-                          size="md"
-                          style={{ flex: '1 1 45%' }}
-                        />
-                        <NativeSelect
-                          value={editPriority}
-                          onChange={(e) => setEditPriority(e.target.value as Priority | '')}
-                          aria-label={`${task.text} の優先度の編集`}
-                          size="md"
-                          style={{ flex: '1 1 45%' }}
-                          data={[
-                            { value: '', label: '優先度なし' },
-                            ...PRIORITIES.map((p) => ({
-                              value: p.key,
-                              label: `優先度：${p.label}`,
-                            })),
-                          ]}
-                        />
-                      </Group>
-                      <Group gap="xs" wrap="wrap">
-                        <NativeSelect
-                          value={editRepeat}
-                          onChange={(e) => setEditRepeat(e.target.value as Repeat | '')}
-                          aria-label={`${task.text} の繰り返しの編集`}
-                          size="md"
-                          style={{ flex: '1 1 45%' }}
-                          data={[
-                            { value: '', label: '繰り返しなし' },
-                            ...REPEATS.map((r) => ({ value: r.key, label: r.label })),
-                          ]}
-                        />
-                        <TextInput
-                          value={editTags}
-                          onChange={(e) => setEditTags(e.target.value)}
-                          aria-label={`${task.text} のタグの編集`}
-                          placeholder="タグ（カンマ区切り）"
-                          size="md"
-                          style={{ flex: '1 1 45%' }}
-                        />
-                      </Group>
-                      <Group gap="xs">
-                        <Button type="button" size="sm" onClick={() => saveEdit(task.id)}>
-                          保存
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={() => setEditingId(null)}
-                        >
-                          キャンセル
-                        </Button>
-                      </Group>
-                    </Stack>
-                  ) : (
-                    <>
-                      <Text
-                        onDoubleClick={() => startEdit(task)}
-                        td={task.done ? 'line-through' : undefined}
-                        c={task.done ? 'dimmed' : undefined}
-                        style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere' }}
-                      >
-                        {task.text}
-                      </Text>
-                      <Group gap="xs" wrap="nowrap">
-                        <ActionIcon
-                          variant={task.pinned ? 'filled' : 'subtle'}
-                          size="lg"
-                          onClick={() => togglePin(task.id)}
-                          aria-label={
-                            task.pinned
-                              ? `${task.text} のピン留めを外す`
-                              : `${task.text} をピン留め`
-                          }
-                          aria-pressed={task.pinned ?? false}
-                        >
-                          📌
-                        </ActionIcon>
-                        <ActionIcon
-                          variant="subtle"
-                          size="lg"
-                          onClick={() => handleMoveTask(task.id, -1)}
-                          disabled={
-                            sort !== 'manual' ||
-                            visibleTasks.indexOf(task) === 0 ||
-                            (!(task.pinned ?? false) &&
-                              (visibleTasks[visibleTasks.indexOf(task) - 1]?.pinned ?? false))
-                          }
-                          aria-label={`${task.text} を上へ`}
-                        >
-                          ↑
-                        </ActionIcon>
-                        <ActionIcon
-                          variant="subtle"
-                          size="lg"
-                          onClick={() => handleMoveTask(task.id, 1)}
-                          disabled={
-                            sort !== 'manual' ||
-                            visibleTasks.indexOf(task) === visibleTasks.length - 1 ||
-                            ((task.pinned ?? false) &&
-                              !(visibleTasks[visibleTasks.indexOf(task) + 1]?.pinned ?? false))
-                          }
-                          aria-label={`${task.text} を下へ`}
-                        >
-                          ↓
-                        </ActionIcon>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={() => startEdit(task)}
-                          aria-label={`${task.text} を編集`}
-                        >
-                          編集
-                        </Button>
-                        <ActionIcon
-                          variant="subtle"
-                          size="lg"
-                          color="red"
-                          onClick={() => deleteTask(task.id)}
-                          aria-label={`${task.text} を削除`}
-                        >
-                          ×
-                        </ActionIcon>
-                      </Group>
-                    </>
-                  )}
-                </Group>
-                {editingId !== task.id &&
-                  (task.due ||
-                    task.priority ||
-                    task.repeat ||
-                    (task.tags ?? []).length > 0 ||
-                    activeListId === 'all') && (
-                    <Group gap="xs" style={{ marginLeft: 34 }}>
-                      {/* marginLeft はチェックボックス（約24px）と間隔の分で、本文の開始位置に揃えるための値 */}
-                      {activeListId === 'all' && (
-                        <Badge color="grape" variant="light">
-                          {lists.find((l) => l.id === (task.listId ?? DEFAULT_LIST_ID))?.name ??
-                            DEFAULT_LIST_NAME}
-                        </Badge>
-                      )}
-                      {task.due && (
-                        <Text
-                          size="sm"
-                          c={
-                            isOverdue(task, today)
-                              ? 'red'
-                              : isDueToday(task, today)
-                                ? 'orange'
-                                : 'dimmed'
-                          }
-                        >
-                          期限：{task.due}
-                          {isOverdue(task, today)
-                            ? '（期限切れ）'
-                            : isDueToday(task, today)
-                              ? '（今日）'
-                              : ''}
-                        </Text>
-                      )}
-                      {task.priority && (
-                        <Badge color={PRIORITY_COLORS[task.priority]} variant="light">
-                          優先度：{PRIORITIES.find((p) => p.key === task.priority)?.label}
-                        </Badge>
-                      )}
-                      {task.repeat && (
-                        <Badge color="teal" variant="light">
-                          繰り返し：{REPEATS.find((r) => r.key === task.repeat)?.label}
-                        </Badge>
-                      )}
-                      {(task.tags ?? []).map((tag) => (
-                        <Badge key={tag} color="gray" variant="outline">
-                          #{tag}
-                        </Badge>
-                      ))}
-                    </Group>
-                  )}
-                {editingId !== task.id && (
-                  <Stack gap={6} style={{ marginLeft: 34 }}>
-                    <Group gap="xs">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="subtle"
-                        onClick={() => toggleSubtasksOpen(task.id)}
-                        aria-label={`${task.text} のサブタスク`}
-                        aria-expanded={expandedSubtasks.includes(task.id)}
-                      >
-                        {(task.subtasks ?? []).length > 0
-                          ? `サブタスク（${(task.subtasks ?? []).filter((s) => s.done).length}/${(task.subtasks ?? []).length}）`
-                          : 'サブタスクを追加'}
-                      </Button>
-                    </Group>
-                    {expandedSubtasks.includes(task.id) && (
-                      <Stack gap={6}>
-                        {(task.subtasks ?? []).map((sub) => (
-                          <Group key={sub.id} gap="sm" wrap="nowrap">
-                            <Checkbox
-                              checked={sub.done}
-                              onChange={() => toggleSubtask(task.id, sub.id)}
-                              aria-label={`${sub.text} を完了にする`}
-                            />
-                            <Text
-                              size="sm"
-                              td={sub.done ? 'line-through' : undefined}
-                              c={sub.done ? 'dimmed' : undefined}
-                              style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-                            >
-                              {sub.text}
-                            </Text>
-                            <ActionIcon
-                              variant="subtle"
-                              size="md"
-                              color="red"
-                              onClick={() => deleteSubtask(task.id, sub.id)}
-                              aria-label={`${sub.text} を削除`}
-                            >
-                              ×
-                            </ActionIcon>
-                          </Group>
-                        ))}
-                        <Group gap="xs" wrap="nowrap">
-                          <TextInput
-                            value={subInputs[task.id] ?? ''}
-                            onChange={(e) =>
-                              setSubInputs((prev) => ({ ...prev, [task.id]: e.target.value }))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.nativeEvent.isComposing) return;
-                              if (e.key === 'Enter') handleAddSubtask(task.id);
-                            }}
-                            placeholder="サブタスクを入力"
-                            aria-label={`${task.text} の新しいサブタスク`}
-                            size="sm"
-                            style={{ flex: 1, minWidth: 0 }}
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => handleAddSubtask(task.id)}
-                            aria-label={`${task.text} にサブタスクを追加`}
-                          >
-                            追加
-                          </Button>
-                        </Group>
-                      </Stack>
-                    )}
-                  </Stack>
-                )}
-              </Stack>
-            </Paper>
-          ))}
-        </Stack>
+        <TaskList
+          tasks={visibleTasks}
+          sort={sort}
+          today={today}
+          activeListId={activeListId}
+          lists={lists}
+          editingId={editingId}
+          editText={editText}
+          onEditTextChange={setEditText}
+          editDue={editDue}
+          onEditDueChange={setEditDue}
+          editPriority={editPriority}
+          onEditPriorityChange={setEditPriority}
+          editTags={editTags}
+          onEditTagsChange={setEditTags}
+          editRepeat={editRepeat}
+          onEditRepeatChange={setEditRepeat}
+          onStartEdit={startEdit}
+          onSaveEdit={saveEdit}
+          onCancelEdit={() => setEditingId(null)}
+          onToggleTask={toggleTask}
+          onTogglePin={togglePin}
+          onDeleteTask={deleteTask}
+          onMoveTask={handleMoveTask}
+          dragId={dragId}
+          onDragStart={setDragId}
+          onDragEnd={() => setDragId(null)}
+          onDrop={handleDrop}
+          expandedSubtasks={expandedSubtasks}
+          onToggleSubtasks={toggleSubtasksOpen}
+          subInputs={subInputs}
+          onSubInputChange={(taskId, value) =>
+            setSubInputs((prev) => ({ ...prev, [taskId]: value }))
+          }
+          onAddSubtask={handleAddSubtask}
+          onToggleSubtask={toggleSubtask}
+          onDeleteSubtask={deleteSubtask}
+        />
       </Container>
     </MantineProvider>
   );
