@@ -1,0 +1,35 @@
+[
+  {
+    "date": "2026-12-02T21:01:22Z",
+    "sha": "e1084bc9e12cfcf1497bae1bafd5e00d81a9e486",
+    "tests": 101,
+    "coverage": null,
+    "source": "release"
+  },
+  {
+    "date": "2026-12-02T23:55:27Z",
+    "sha": "5a2a2b4e50d21d65abb0c54689ebc9a58268f277",
+    "tests": 107,
+    "coverage": null,
+    "source": "release"
+  },
+  {
+    "date": "2026-12-03T02:09:23Z",
+    "sha": "9f94cf3242a0749e5402c2a722a1fa962658fc0a",
+    "tests": 111,
+    "coverage": null,
+    "source": "release"
+  },
+  {
+    "date": "2026-12-03T13:11:57Z",
+    "sha": "c237d38a82315355b9309e92cd044105447021c4",
+    "tests": 186,
+    "coverage": {
+      "statements": 94.6,
+      "branches": 91.5,
+      "functions": 96,
+      "lines": 97.3
+    },
+    "source": "release"
+  }
+]
