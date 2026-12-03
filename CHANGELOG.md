@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.4.0...todo-app-v0.5.0) (2026-12-03)
+
+
+### 新機能
+
+* 検索を大文字小文字を区別しない部分一致にし、タグとサブタスクも対象にする ([0ee2a9a](https://github.com/kitta81/todo-app/commit/0ee2a9ab49f2de5545f639af3ddbc7bcc83428b3))
+* 検索を大文字小文字を区別しない部分一致にし、タグとサブタスクも対象にする ([b9b2c37](https://github.com/kitta81/todo-app/commit/b9b2c370bbe9def81dfcd6cb86aaa56361e7e72c))
+
+
+### 修正
+
+* インポートの Undo でリストも復元する ([b5eb201](https://github.com/kitta81/todo-app/commit/b5eb20198cd2e059551b4e9543864e7aed784679))
+* インポートの Undo でリストも復元するようスナップショットをタスクとリストの組に変更し、spec を更新 ([c91b19a](https://github.com/kitta81/todo-app/commit/c91b19a15c8fb2c5d0109bd2aa296ae63ff5072f))
+* レビュー指摘対応として Undo バーの文言を操作種別で出し分ける ([9fe6252](https://github.com/kitta81/todo-app/commit/9fe6252f1dafba2f606030ad5636b7581e75d995))
+
 ## [0.4.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.3.0...todo-app-v0.4.0) (2026-12-02)
 
 
