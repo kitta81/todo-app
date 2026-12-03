@@ -522,6 +522,62 @@ describe('検索とソート', () => {
   });
 });
 
+describe('検索の対象範囲', () => {
+  it('大文字小文字を区別せずに本文を検索できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, 'Buy Milk');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '掃除する');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await openSearch(user);
+    await user.type(screen.getByLabelText('検索'), 'buy');
+    expect(screen.getByText('Buy Milk')).toBeInTheDocument();
+    expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
+    // 大文字の検索語でも一致する
+    await user.clear(screen.getByLabelText('検索'));
+    await user.type(screen.getByLabelText('検索'), 'MILK');
+    expect(screen.getByText('Buy Milk')).toBeInTheDocument();
+    expect(screen.queryByText('掃除する')).not.toBeInTheDocument();
+  });
+
+  it('タグ名でも検索できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '週末の用事');
+    await openAddDetails(user);
+    await user.type(screen.getByLabelText('タグ'), 'Shopping');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '平日の用事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await openSearch(user);
+    // タグへの部分一致も大文字小文字を区別しない
+    await user.type(screen.getByLabelText('検索'), 'shop');
+    expect(screen.getByText('週末の用事')).toBeInTheDocument();
+    expect(screen.queryByText('平日の用事')).not.toBeInTheDocument();
+  });
+
+  it('サブタスクの文言でも検索できる', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('やること');
+    await user.type(input, '旅行の準備');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.type(input, '日常の用事');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    await user.click(screen.getByLabelText('旅行の準備 のサブタスク'));
+    await user.type(screen.getByLabelText('旅行の準備 の新しいサブタスク'), 'Passport を更新');
+    await user.click(screen.getByLabelText('旅行の準備 にサブタスクを追加'));
+    await openSearch(user);
+    // サブタスクへの部分一致も大文字小文字を区別しない
+    await user.type(screen.getByLabelText('検索'), 'passport');
+    expect(screen.getByText('旅行の準備')).toBeInTheDocument();
+    expect(screen.queryByText('日常の用事')).not.toBeInTheDocument();
+  });
+});
+
 describe('検索中の並び替え（レビュー指摘への対応）', () => {
   it('検索で絞り込んでいる状態でも表示上の隣と入れ替わる', async () => {
     const user = userEvent.setup();
