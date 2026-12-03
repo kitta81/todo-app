@@ -10,7 +10,7 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import type { Filter, Priority, Repeat, SortKey, Task, Theme } from './domain/types';
+import type { Theme } from './domain/types';
 import {
   compareTasks,
   computeTaskStats,
@@ -22,6 +22,7 @@ import {
 } from './domain/logic';
 import { THEME_KEY, loadTheme } from './domain/storage';
 import { useTasks } from './hooks/useTasks';
+import { useViewSettings } from './hooks/useViewSettings';
 import { ListManager } from './components/ListManager';
 import { StatsPanel } from './components/StatsPanel';
 import { TaskForm } from './components/TaskForm';
@@ -55,31 +56,17 @@ export default function App() {
     deleteList,
     listCount,
   } = useTasks();
-  const [newListName, setNewListName] = useState<string>('');
-  const [renaming, setRenaming] = useState(false);
-  const [renameInput, setRenameInput] = useState<string>('');
-  const [filter, setFilter] = useState<Filter>('all');
-  const [todayOnly, setTodayOnly] = useState(false);
-  const [query, setQuery] = useState<string>('');
-  const [sort, setSort] = useState<SortKey>('manual');
+  const view = useViewSettings();
+  const { filter, todayOnly, query, tagFilter, sort, searchOpen, setSearchOpen, showStats } =
+    view;
+  // App に残す画面側の状態は、全体にまたがるもの（テーマ、ショートカット一覧の開閉）と、
+  // キーボードショートカットの抑止に使うフラグだけ。フラグは子コンポーネントから通知を受ける
   const [theme, setTheme] = useState<Theme>(loadTheme);
-  const [tagFilter, setTagFilter] = useState<string>('');
-  const [showStats, setShowStats] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [manageLists, setManageLists] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
-  const [subInputs, setSubInputs] = useState<Record<string, string>>({});
-  const [editText, setEditText] = useState<string>('');
-  const [editDue, setEditDue] = useState<string>('');
-  const [editPriority, setEditPriority] = useState<Priority | ''>('');
-  const [editTags, setEditTags] = useState<string>('');
-  const [editRepeat, setEditRepeat] = useState<Repeat | ''>('');
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [taskEditing, setTaskEditing] = useState(false);
+  const [listRenaming, setListRenaming] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [showShortcuts, setShowShortcuts] = useState(false);
 
   // キーボードショートカット: 入力欄にフォーカスがある間は発火しない
   useEffect(() => {
@@ -92,8 +79,8 @@ export default function App() {
       ) {
         return;
       }
-      if (editingId !== null) return;
-      if (renaming) return;
+      if (taskEditing) return;
+      if (listRenaming) return;
       if (e.key === 'n') {
         e.preventDefault();
         inputRef.current?.focus();
@@ -109,7 +96,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [editingId, renaming]);
+  }, [taskEditing, listRenaming, setSearchOpen]);
 
   // 検索欄が開いたらフォーカスを移す（アイコンから開いた場合もショートカットと同じ挙動にする）
   useEffect(() => {
@@ -125,38 +112,6 @@ export default function App() {
     }
   }, [theme]);
 
-  const toggleSubtasksOpen = (id: string) => {
-    setExpandedSubtasks((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const handleAddSubtask = (taskId: string) => {
-    if (addSubtask(taskId, subInputs[taskId] ?? '')) {
-      setSubInputs((prev) => ({ ...prev, [taskId]: '' }));
-    }
-  };
-
-  const startEdit = (task: Task) => {
-    setEditingId(task.id);
-    setEditText(task.text);
-    setEditDue(task.due ?? '');
-    setEditPriority(task.priority ?? '');
-    setEditTags((task.tags ?? []).join(', '));
-    setEditRepeat(task.repeat ?? '');
-  };
-
-  const saveEdit = (id: string) => {
-    updateTask(id, {
-      text: editText,
-      due: editDue,
-      priority: editPriority,
-      tagsInput: editTags,
-      repeat: editRepeat,
-    });
-    setEditingId(null);
-  };
-
   // 日付文字列はレンダリングごとに1回だけ計算する
   const today = todayString();
   const tomorrowDate = new Date();
@@ -167,40 +122,8 @@ export default function App() {
     moveTask(id, direction, { activeListId, todayOnly, filter, query, tagFilter, today });
   };
 
-  const handleDrop = (targetId: string) => {
-    reorderByDrag(dragId, targetId, sort);
-    setDragId(null);
-  };
-
-  const handleSelectList = (id: string) => {
-    setActiveListId(id);
-    setRenaming(false);
-  };
-
-  const handleAddList = () => {
-    if (addList(newListName) !== null) {
-      setNewListName('');
-      setRenaming(false);
-    }
-  };
-
-  const startRenameList = () => {
-    const current = lists.find((l) => l.id === activeListId);
-    if (!current) return;
-    setRenameInput(current.name);
-    setRenaming(true);
-    setManageLists(true);
-  };
-
-  const saveRenameList = () => {
-    renameList(activeListId, renameInput);
-    setRenaming(false);
-  };
-
-  const handleDeleteList = () => {
-    if (deleteList(activeListId)) {
-      setRenaming(false);
-    }
+  const handleReorder = (draggedId: string, targetId: string) => {
+    reorderByDrag(draggedId, targetId, sort);
   };
 
   const allTags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
@@ -275,44 +198,21 @@ export default function App() {
           lists={lists}
           totalCount={tasks.length}
           activeListId={activeListId}
-          onSelectList={handleSelectList}
+          onSelectList={setActiveListId}
           listCount={listCount}
-          manageOpen={manageLists}
-          onToggleManage={() => setManageLists((prev) => !prev)}
-          newListName={newListName}
-          onNewListNameChange={setNewListName}
-          onAddList={handleAddList}
-          renaming={renaming}
-          renameInput={renameInput}
-          onRenameInputChange={setRenameInput}
-          onStartRename={startRenameList}
-          onSaveRename={saveRenameList}
-          onCancelRename={() => setRenaming(false)}
-          onDeleteList={handleDeleteList}
+          onAddList={addList}
+          onRenameList={renameList}
+          onDeleteList={deleteList}
+          onRenamingChange={setListRenaming}
         />
         <Toolbar
           remaining={remaining}
-          filter={filter}
-          onFilterChange={setFilter}
-          todayOnly={todayOnly}
-          onToggleTodayOnly={() => setTodayOnly((prev) => !prev)}
+          view={view}
           onClearCompleted={clearCompleted}
           clearCompletedDisabled={completedCount === 0}
-          searchOpen={searchOpen}
-          onToggleSearch={() => setSearchOpen((prev) => !prev)}
-          query={query}
-          onQueryChange={setQuery}
           searchRef={searchRef}
           allTags={allTags}
-          tagFilter={tagFilter}
-          onTagFilterChange={setTagFilter}
-          sort={sort}
-          onSortChange={setSort}
-          showStats={showStats}
-          onToggleStats={() => setShowStats((prev) => !prev)}
           onExport={exportTasks}
-          onImportClick={() => fileInputRef.current?.click()}
-          fileInputRef={fileInputRef}
           onImportFile={importTasks}
           importError={importError}
         />
@@ -340,35 +240,14 @@ export default function App() {
           today={today}
           activeListId={activeListId}
           lists={lists}
-          editingId={editingId}
-          editText={editText}
-          onEditTextChange={setEditText}
-          editDue={editDue}
-          onEditDueChange={setEditDue}
-          editPriority={editPriority}
-          onEditPriorityChange={setEditPriority}
-          editTags={editTags}
-          onEditTagsChange={setEditTags}
-          editRepeat={editRepeat}
-          onEditRepeatChange={setEditRepeat}
-          onStartEdit={startEdit}
-          onSaveEdit={saveEdit}
-          onCancelEdit={() => setEditingId(null)}
+          onEditingChange={setTaskEditing}
+          onUpdateTask={updateTask}
           onToggleTask={toggleTask}
           onTogglePin={togglePin}
           onDeleteTask={deleteTask}
           onMoveTask={handleMoveTask}
-          dragId={dragId}
-          onDragStart={setDragId}
-          onDragEnd={() => setDragId(null)}
-          onDrop={handleDrop}
-          expandedSubtasks={expandedSubtasks}
-          onToggleSubtasks={toggleSubtasksOpen}
-          subInputs={subInputs}
-          onSubInputChange={(taskId, value) =>
-            setSubInputs((prev) => ({ ...prev, [taskId]: value }))
-          }
-          onAddSubtask={handleAddSubtask}
+          onReorder={handleReorder}
+          onAddSubtask={addSubtask}
           onToggleSubtask={toggleSubtask}
           onDeleteSubtask={deleteSubtask}
         />
