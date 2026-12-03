@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.5.0...todo-app-v0.6.0) (2026-12-03)
+
+
+### 新機能
+
+* Supabase クライアント基盤と Google ログイン UI の追加 ([f40d1da](https://github.com/kitta81/todo-app/commit/f40d1dacd0a6d842f5e4cf4345a636476ab7bbc1))
+* Supabase クライアント基盤と Google ログイン UI を追加 ([152ecdd](https://github.com/kitta81/todo-app/commit/152ecdd830e7a3c3272551e2c546fc9e5f4682a5))
+* スキーマv5（更新日時の記録）と Supabase マイグレーションの追加 ([b19a51b](https://github.com/kitta81/todo-app/commit/b19a51b4492792b25067e76df41386373863a67f))
+* スキーマv5で更新日時を記録し、Supabase マイグレーションを追加 ([7154883](https://github.com/kitta81/todo-app/commit/7154883e5d9ba73846f47d81beb656faf9f4d18e))
+* スキーマv5の型定義に updatedAt を追加 ([ca19d22](https://github.com/kitta81/todo-app/commit/ca19d2200b95519c35f0188690cfa032decea362))
+* ログイン時のクラウド同期（初回アップロード・last-write-wins・競合確認） ([23feab2](https://github.com/kitta81/todo-app/commit/23feab2bd3daf2744d5d899931b985fc52435bc5))
+* ログイン時のクラウド同期を実装 ([c31c7c5](https://github.com/kitta81/todo-app/commit/c31c7c5a49c47a40b23311c44826da165eb93ab4))
+
+
+### 修正
+
+* Supabase クライアント読み込み失敗時の再試行と認証処理の例外ハンドリング ([1af2151](https://github.com/kitta81/todo-app/commit/1af215184b4cda6ee3a6b8d0b7de42f6097c1d01))
+* インポート時に元の updatedAt を保持する ([fa30d73](https://github.com/kitta81/todo-app/commit/fa30d73dcad0feecd435a1799d12c3c3da1389e9))
+* 競合解決のアップロード失敗時に同期済み扱いにしない ([b837988](https://github.com/kitta81/todo-app/commit/b837988ba1f5e92e77cc318da8702e280d308a2f))
+
 ## [0.5.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.4.0...todo-app-v0.5.0) (2026-12-03)
 
 
