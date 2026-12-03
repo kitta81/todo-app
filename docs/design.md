@@ -75,9 +75,20 @@
 | PR プレビュー（`preview.yml`） | PR | プレビューを gh-pages の `pr-preview` 配下へデプロイし、URL を PR にコメントする。PR クローズ時に削除 |
 | Deploy（`deploy.yml`） | main への push | ビルドし、gh-pages ブランチへ配信する（`pr-preview` は保持） |
 | Release Please（`release-please.yml`） | main への push | リリース PR の作成・更新 |
+| Metrics（`metrics.yml`） | main への push | テスト数とカバレッジを計測し、metrics ブランチの履歴へ追記する（下記「テスト・カバレッジ履歴」参照） |
 
 - CI の Node バージョンは 22
 - 依存パッケージの更新は Dependabot が自動で PR を作る
+
+### テスト・カバレッジ履歴（metrics）
+
+開発ダッシュボード（kitta81/todo-dev-dashboard）がテスト数とカバレッジの時系列グラフを描けるよう、計測結果を履歴として蓄積する仕組み。
+
+- 保存先は専用ブランチ `metrics` の `metrics/history.json`（エントリの配列）。main のツリーにはシード用の初期ファイルだけを置き、以後の追記は metrics ブランチ側で行う
+- エントリの形式は `{ date（ISO）, sha, tests（件数）, coverage: { statements, branches, functions, lines } | null, source }`。`source` は自動記録が `"ci"`、リリース時点の既知の値を手で入れたシードが `"release"`。カバレッジが不明な過去分は `coverage: null`
+- Metrics ワークフローが main への push のたびに `scripts/metrics/record.mjs` を実行し、カバレッジ付きテストの結果からエントリを生成して追記する。追記ロジック（既存履歴の読み込み・重複 sha のスキップ・追記）は `scripts/metrics/history.mjs` の純粋関数に切り出し、単体テストで検証する
+- metrics ブランチへの push は `GITHUB_TOKEN`（ワークフローに `contents: write` を明示）で行う。main のブランチ保護には触れない。トリガーは main への push のみに限定し、metrics ブランチへの push では発火しないため再帰しない
+- テストが失敗したコミットは履歴に残さず、ワークフローを失敗として終了する（main の異常に気づけるようにするため）
 
 ### リリース
 
