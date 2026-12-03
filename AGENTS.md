@@ -22,6 +22,12 @@
 - `npm run test:e2e` — E2Eテスト（Playwright）
 - `npm run build` — ビルド
 
+## 仕様と設計
+
+- 機能仕様の正は [docs/spec.md](docs/spec.md)、設計の正は [docs/design.md](docs/design.md) とする。レビューでは、この2文書との不整合も指摘・修正の対象になる
+- 仕様が変わる PR では、同じ PR で spec.md と design.md の該当箇所を更新すること。文書を更新しないまま仕様変更だけをマージしない
+- 実装と文書が食い違うことに気づいたら、勝手にどちらへも寄せず、まず Issue でどちらが正しいかを確認する
+
 ## 作業の進め方
 
 1. 作業は必ず Issue から始める。必要なタスクが見つかったら随時 Issue を追加する
@@ -36,6 +42,11 @@
 - レビュー対応: [docs/skills/review-response.md](docs/skills/review-response.md)
 - リリース: [docs/skills/release.md](docs/skills/release.md)
 - 振り返り: [docs/skills/retrospective.md](docs/skills/retrospective.md)
+
+仕様・設計の文書:
+
+- 機能仕様書: [docs/spec.md](docs/spec.md)
+- 設計書: [docs/design.md](docs/design.md)
 
 ## コーディング規約
 

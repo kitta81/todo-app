@@ -1,0 +1,74 @@
+# TODOアプリ 設計書
+
+この文書は、TODOアプリの設計・構成の「正」である。機能の振る舞いについては [spec.md](spec.md)、開発のルールと手順については [AGENTS.md](../AGENTS.md) と [docs/skills/](skills/) を参照。
+
+## 1. 全体構成
+
+- シングルページアプリケーション（SPA）。バックエンドはなく、ビルド成果物は静的ファイルのみで、GitHub Pages（`/todo-app/`）から配信される
+- 技術構成: React 19 + Vite 6 + TypeScript（strict）。UI ライブラリは Mantine v9 で、独自 CSS は持たない方針
+- データはブラウザの localStorage に保存する。外部サービスとの通信は行わない
+
+## 2. 主要モジュールと責務
+
+現状、アプリ本体は `src/App.tsx` に集約されている。ファイル内では次の責務に分かれている。
+
+| 領域 | 主な要素 | 責務 |
+| --- | --- | --- |
+| 型定義 | `Task` / `Subtask` / `TaskList` / `TaskStorage` など | 保存データと画面で扱うデータの形を定義する |
+| 検証 | `isTask` / `isSubtask` / `isList` / `isPriority` / `isRepeat` | 外部データ（保存データ・インポート）の型ガード。不正な要素を弾く |
+| 永続化 | `loadStorageData` / `parseStorageJson` / `parseTasksJson` / `saveTasks` / `serializeTasks` | localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
+| 集計・計算 | `computeTaskStats` / `nextDueDate` / `todayString` / `parseTags` | 統計集計、繰り返しの次回期限計算、日付とタグ入力の正規化 |
+| 画面 | `App` コンポーネント | 状態保持、絞り込み・並び替えの導出、Mantine コンポーネントによる描画、イベント処理 |
+
+- `src/main.tsx`: エントリポイント。Mantine のスタイルを読み込み、`App` を `React.StrictMode` で描画する
+- `src/App.test.tsx`: 単体テスト（後述）
+- `e2e/`: E2E テスト（Playwright）
+
+モジュールを分割する場合は、この責務の境界に沿って分けること。
+
+## 3. 状態管理と永続化
+
+- 状態管理は React の `useState` のみで行う（外部の状態管理ライブラリは使わない）。タスク・リストが正のデータで、表示用の一覧（絞り込み・並び替え後）はレンダリング時に導出する
+- 初期状態は `loadStorageData` で localStorage から読み込む。タスク・リストが変わるたびに `useEffect` で保存する（初回レンダリングでは保存しない。読み込んだデータをそのまま書き戻して旧形式を潰さないため）
+- テーマと選択中リストは、それぞれ専用の localStorage キー（`todo-app-theme` / `todo-app-active-list`）に保存する
+- 削除の取り消し（Undo）はスナップショット方式。削除前のタスク配列を state に保持し、5秒のタイマーで破棄する。削除以外の変更ではスナップショットを破棄する
+- 保存処理は失敗しても例外を外へ出さない（容量超過などでもアプリを止めない）
+
+### スキーマ移行の方式
+
+- 保存データにはバージョン番号を持たせ、現行は v4（`SCHEMA_VERSION = 4`）
+- 読み込みとインポートは単一のパース関数 `parseStorageJson` に集約する。バージョンごとに分岐し、旧形式はメモリ上で現行形式に正規化する。次に保存が起きるタイミングで、現行形式として書き出される
+- 未知の（将来の）バージョンは、意味が保証できないため読み込まない
+- 形式を変えるときの作法（バージョン引き上げ・移行テスト・入出力の整合）は [AGENTS.md](../AGENTS.md) の「スキーマ変更の作法」に従う
+
+## 4. テスト構成
+
+- 単体テスト: Vitest + React Testing Library（jsdom 環境）。`src/App.test.tsx` に集約されている
+  - 書き方の規約は [AGENTS.md](../AGENTS.md) の「テスト要件」と TDD の進め方に従う
+- カバレッジ: v8 プロバイダで計測し、全項目（statements / branches / functions / lines）90% の閾値をゲートとする。対象は `src/` 配下で、エントリポイント・テスト補助・型定義ファイルは除外する
+- E2E テスト: Playwright（Chromium）。ビルド＋プレビューサーバーに対して実行し、CI で回す
+
+## 5. CI/CD とリリース
+
+| ワークフロー | トリガー | 内容 |
+| --- | --- | --- |
+| CI（`ci.yml`） | PR | npm audit（high 以上で失敗）、型チェック、Lint、カバレッジ付き単体テスト、ビルド、E2E。カバレッジレポートをアーティファクトに保存 |
+| CodeQL（`codeql.yml`） | PR 等 | 静的解析 |
+| PR プレビュー（`preview.yml`） | PR | プレビューを gh-pages の `pr-preview` 配下へデプロイし、URL を PR にコメントする。PR クローズ時に削除 |
+| Deploy（`deploy.yml`） | main への push | ビルドし、gh-pages ブランチへ配信する（`pr-preview` は保持） |
+| Release Please（`release-please.yml`） | main への push | リリース PR の作成・更新 |
+
+- CI の Node バージョンは 22
+- 依存パッケージの更新は Dependabot が自動で PR を作る
+
+### リリース
+
+- バージョンと CHANGELOG は release-please がコミットの種別プレフィックスから生成する。手動でバージョンを上げたりタグを打ったりしない
+- release-please は専用の GitHub App（kitta81-release-please）のトークンで動作する。これにより、リリース PR にも通常の PR と同様に CI が自動で起動する
+- リリース PR のマージはユーザーの承認後に行う。マージされると GitHub Release とタグが作られ、Deploy によって本番へ反映される
+
+## 6. AI レビュー（Gemini Code Assist）の位置づけ
+
+- PR には Gemini Code Assist による自動レビューが付く。レビューの観点は `.gemini/styleguide.md` に定義し、仕様・設計との不整合も指摘対象に含める
+- AI レビューの指摘は鵜呑みにせず、証拠（CI 結果・ローカル実行・公式情報）で正しさを判断してから対応する。対応手順は [docs/skills/review-response.md](skills/review-response.md) 参照
+- 開発ハーネス（AGENTS.md と docs/skills/ の手順書群）が、人間とエージェント共通の作業ルールである。各タスクの完了時には振り返りを行い、学びをハーネスへ還元する（[docs/skills/retrospective.md](skills/retrospective.md)）
