@@ -18,10 +18,15 @@
 | `src/domain/storage.ts` | `parseStorageJson` / `parseTasksJson` / `loadStorageData` / `saveTasks` / `serializeTasks` / `loadTheme` | 外部データの検証（型ガード）、localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
 | `src/domain/logic.ts` | `computeTaskStats` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
 | `src/hooks/useTasks.ts` | `useTasks` | タスク・リスト・選択中リスト・Undo スナップショットの状態管理、localStorage への保存、タスクとリストへの操作（追加・完了・編集・並び替え・インポート/エクスポート等） |
-| `src/App.tsx` | `App` コンポーネント | 画面側の状態（フォーム・絞り込み・表示切替）保持、Mantine コンポーネントによる描画、イベント処理 |
+| `src/components/TaskForm.tsx` | `TaskForm` | タスク追加フォーム（詳細項目の折り畳みを含む） |
+| `src/components/ListManager.tsx` | `ListManager` | リスト切り替えボタン群とリスト管理（追加・名前変更・削除） |
+| `src/components/Toolbar.tsx` | `Toolbar` | 残り件数、絞り込み・検索・並び替え・タグ絞り込み、統計表示切替、エクスポート/インポート |
+| `src/components/StatsPanel.tsx` | `StatsPanel` | 統計パネルと期限リマインダーのバッジ群 |
+| `src/components/TaskList.tsx` | `TaskList` | タスク一覧の各行（編集フォーム・サブタスク欄・並び替え操作を含む） |
+| `src/App.tsx` | `App` コンポーネント | 組み立て専用。画面側の状態（フォーム・編集・絞り込み・表示切替・テーマ）とキーボードショートカットの副作用を持ち、`useTasks` と各コンポーネントを組み合わせる |
 
 - `src/main.tsx`: エントリポイント。Mantine のスタイルを読み込み、`App` を `React.StrictMode` で描画する
-- テスト: `src/App.test.tsx`（画面を通した統合テスト）と `src/domain/*.test.ts`（純粋関数の単体テスト）。テストは対象モジュールの隣に同居させる
+- テスト: `src/App.test.tsx`（画面を通した統合テスト。コンポーネントもこの統合テストで検証する）と、対象モジュールの隣に同居させた単体テスト（`src/domain/*.test.ts`、`src/hooks/*.test.ts`）
 - `e2e/`: E2E テスト（Playwright）
 
 モジュールを追加・分割する場合は、この責務の境界に沿って分けること（配置ルールは [AGENTS.md](../AGENTS.md) の「ファイル配置」参照）。
