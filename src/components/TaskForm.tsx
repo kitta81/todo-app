@@ -1,51 +1,47 @@
+import { useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { Button, Collapse, Group, NativeSelect, TextInput } from '@mantine/core';
 import type { Priority, Repeat } from '../domain/types';
 import { PRIORITIES, REPEATS } from '../domain/types';
+import type { NewTaskValues } from '../hooks/useTasks';
 
 interface TaskFormProps {
   inputRef: RefObject<HTMLInputElement | null>;
-  input: string;
-  onInputChange: (value: string) => void;
-  due: string;
-  onDueChange: (value: string) => void;
-  priority: Priority | '';
-  onPriorityChange: (value: Priority | '') => void;
-  repeat: Repeat | '';
-  onRepeatChange: (value: Repeat | '') => void;
-  tagsInput: string;
-  onTagsInputChange: (value: string) => void;
-  showDetails: boolean;
-  onToggleDetails: () => void;
-  hasDetails: boolean;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  // 追加できたら true を返す。成功時のクリアと入力欄への再フォーカスは TaskForm 側で行う
+  onAddTask: (values: NewTaskValues) => boolean;
 }
 
-// タスク追加フォーム。詳細項目（期限・優先度・繰り返し・タグ）は折り畳みに格納する
-export function TaskForm({
-  inputRef,
-  input,
-  onInputChange,
-  due,
-  onDueChange,
-  priority,
-  onPriorityChange,
-  repeat,
-  onRepeatChange,
-  tagsInput,
-  onTagsInputChange,
-  showDetails,
-  onToggleDetails,
-  hasDetails,
-  onSubmit,
-}: TaskFormProps) {
+// タスク追加フォーム。入力値と詳細項目（期限・優先度・繰り返し・タグ）の折り畳みはこのコンポーネントの中で管理する
+export function TaskForm({ inputRef, onAddTask }: TaskFormProps) {
+  const [input, setInput] = useState('');
+  const [due, setDue] = useState('');
+  const [priority, setPriority] = useState<Priority | ''>('');
+  const [repeat, setRepeat] = useState<Repeat | ''>('');
+  const [tagsInput, setTagsInput] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
+
+  // 詳細項目に値が入っているか（折り畳み中でも分かるようにトグルへ表示する）
+  const hasDetails = due !== '' || priority !== '' || repeat !== '' || tagsInput.trim() !== '';
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (onAddTask({ text: input, due, priority, tagsInput, repeat })) {
+      setInput('');
+      setDue('');
+      setPriority('');
+      setTagsInput('');
+      setRepeat('');
+      inputRef.current?.focus();
+    }
+  };
+
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={handleSubmit}>
       <Group align="flex-end" grow={false} wrap="wrap">
         <TextInput
           ref={inputRef}
           value={input}
-          onChange={(e) => onInputChange(e.target.value)}
+          onChange={(e) => setInput(e.target.value)}
           placeholder="やることを入力"
           aria-label="やること"
           size="md"
@@ -60,7 +56,7 @@ export function TaskForm({
         variant="subtle"
         size="sm"
         mt="xs"
-        onClick={onToggleDetails}
+        onClick={() => setShowDetails((prev) => !prev)}
         aria-expanded={showDetails}
       >
         詳細設定 {showDetails ? '▴' : '▸'}
@@ -71,14 +67,14 @@ export function TaskForm({
           <TextInput
             type="date"
             value={due}
-            onChange={(e) => onDueChange(e.target.value)}
+            onChange={(e) => setDue(e.target.value)}
             aria-label="期限"
             size="md"
             style={{ flex: '1 1 45%' }}
           />
           <NativeSelect
             value={priority}
-            onChange={(e) => onPriorityChange(e.target.value as Priority | '')}
+            onChange={(e) => setPriority(e.target.value as Priority | '')}
             aria-label="優先度"
             size="md"
             style={{ flex: '1 1 45%' }}
@@ -89,7 +85,7 @@ export function TaskForm({
           />
           <NativeSelect
             value={repeat}
-            onChange={(e) => onRepeatChange(e.target.value as Repeat | '')}
+            onChange={(e) => setRepeat(e.target.value as Repeat | '')}
             aria-label="繰り返し"
             size="md"
             style={{ flex: '1 1 45%' }}
@@ -100,7 +96,7 @@ export function TaskForm({
           />
           <TextInput
             value={tagsInput}
-            onChange={(e) => onTagsInputChange(e.target.value)}
+            onChange={(e) => setTagsInput(e.target.value)}
             placeholder="タグ（カンマ区切り）"
             aria-label="タグ"
             size="md"
