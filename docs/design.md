@@ -17,7 +17,8 @@
 | `src/domain/types.ts` | `Task` / `Subtask` / `TaskList` / `TaskStorage` など | 保存データと画面で扱うデータの形の定義、表示用の定数（優先度・繰り返し・リストの既定値） |
 | `src/domain/storage.ts` | `parseStorageJson` / `parseTasksJson` / `loadStorageData` / `saveTasks` / `serializeTasks` / `loadTheme` | 外部データの検証（型ガード）、localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
 | `src/domain/logic.ts` | `computeTaskStats` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
-| `src/App.tsx` | `App` コンポーネント | 状態保持、Mantine コンポーネントによる描画、イベント処理 |
+| `src/hooks/useTasks.ts` | `useTasks` | タスク・リスト・選択中リスト・Undo スナップショットの状態管理、localStorage への保存、タスクとリストへの操作（追加・完了・編集・並び替え・インポート/エクスポート等） |
+| `src/App.tsx` | `App` コンポーネント | 画面側の状態（フォーム・絞り込み・表示切替）保持、Mantine コンポーネントによる描画、イベント処理 |
 
 - `src/main.tsx`: エントリポイント。Mantine のスタイルを読み込み、`App` を `React.StrictMode` で描画する
 - テスト: `src/App.test.tsx`（画面を通した統合テスト）と `src/domain/*.test.ts`（純粋関数の単体テスト）。テストは対象モジュールの隣に同居させる
@@ -28,6 +29,7 @@
 ## 3. 状態管理と永続化
 
 - 状態管理は React の `useState` のみで行う（外部の状態管理ライブラリは使わない）。タスク・リストが正のデータで、表示用の一覧（絞り込み・並び替え後）はレンダリング時に導出する
+- 正のデータの状態と保存処理は `src/hooks/useTasks.ts` に集約する。画面（App）はフックが返す状態と操作関数だけを使い、フォームや表示切替などの画面側の状態は App 側に持つ
 - 初期状態は `loadStorageData` で localStorage から読み込む。タスク・リストが変わるたびに `useEffect` で保存する（初回レンダリングでは保存しない。読み込んだデータをそのまま書き戻して旧形式を潰さないため）
 - テーマと選択中リストは、それぞれ専用の localStorage キー（`todo-app-theme` / `todo-app-active-list`）に保存する
 - 削除の取り消し（Undo）はスナップショット方式。削除前のタスク配列を state に保持し、5秒のタイマーで破棄する。削除以外の変更ではスナップショットを破棄する
@@ -42,7 +44,7 @@
 
 ## 4. テスト構成
 
-- 単体テスト: Vitest + React Testing Library（jsdom 環境）。画面を通した統合テストは `src/App.test.tsx`、純粋関数の単体テストは対象モジュールの隣（`src/domain/*.test.ts`）に置く
+- 単体テスト: Vitest + React Testing Library（jsdom 環境）。画面を通した統合テストは `src/App.test.tsx`、純粋関数とフックの単体テストは対象モジュールの隣（`src/domain/*.test.ts`、`src/hooks/*.test.ts`）に置く
   - 書き方の規約は [AGENTS.md](../AGENTS.md) の「テスト要件」と TDD の進め方に従う
 - カバレッジ: v8 プロバイダで計測し、全項目（statements / branches / functions / lines）90% の閾値をゲートとする。対象は `src/` 配下で、エントリポイント・テスト補助・型定義ファイルは除外する
 - E2E テスト: Playwright（Chromium）。ビルド＋プレビューサーバーに対して実行し、CI で回す

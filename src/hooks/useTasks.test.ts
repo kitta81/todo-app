@@ -1,0 +1,115 @@
+import { act, renderHook } from '@testing-library/react';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useTasks } from './useTasks';
+import { STORAGE_KEY } from '../domain/storage';
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const emptyValues = { due: '', priority: '' as const, tagsInput: '', repeat: '' as const };
+
+describe('useTasks', () => {
+  it('初期状態は空のタスクとデフォルトリスト', () => {
+    const { result } = renderHook(() => useTasks());
+    expect(result.current.tasks).toEqual([]);
+    expect(result.current.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+    expect(result.current.activeListId).toBe('all');
+    expect(result.current.undoSnapshot).toBeNull();
+  });
+
+  it('addTask で追加され、localStorage に保存される', () => {
+    const { result } = renderHook(() => useTasks());
+    let added = false;
+    act(() => {
+      added = result.current.addTask({ ...emptyValues, text: '買い物' });
+    });
+    expect(added).toBe(true);
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.tasks[0]).toMatchObject({ text: '買い物', done: false });
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      tasks: { text: string }[];
+    };
+    expect(saved.tasks[0].text).toBe('買い物');
+  });
+
+  it('空白だけのタスクは追加されない', () => {
+    const { result } = renderHook(() => useTasks());
+    let added = true;
+    act(() => {
+      added = result.current.addTask({ ...emptyValues, text: '  ' });
+    });
+    expect(added).toBe(false);
+    expect(result.current.tasks).toEqual([]);
+  });
+
+  it('deleteTask のあと undoDelete で復元される', () => {
+    const { result } = renderHook(() => useTasks());
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '消すタスク' });
+    });
+    const id = result.current.tasks[0].id;
+    act(() => {
+      result.current.deleteTask(id);
+    });
+    expect(result.current.tasks).toEqual([]);
+    expect(result.current.undoSnapshot?.action).toBe('delete');
+    act(() => {
+      result.current.undoDelete();
+    });
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.tasks[0].text).toBe('消すタスク');
+    expect(result.current.undoSnapshot).toBeNull();
+  });
+
+  it('繰り返しタスクを完了すると次回分が未完了で作られる', () => {
+    const { result } = renderHook(() => useTasks());
+    act(() => {
+      result.current.addTask({
+        ...emptyValues,
+        text: '週次レポート',
+        due: '2026-01-05',
+        repeat: 'weekly',
+      });
+    });
+    const id = result.current.tasks[0].id;
+    act(() => {
+      result.current.toggleTask(id);
+    });
+    expect(result.current.tasks).toHaveLength(2);
+    expect(result.current.tasks[0].done).toBe(true);
+    expect(result.current.tasks[1]).toMatchObject({ text: '週次レポート', done: false });
+  });
+
+  it('リストの追加・名前変更・削除ができる', () => {
+    const { result } = renderHook(() => useTasks());
+    let newId: string | null = null;
+    act(() => {
+      newId = result.current.addList('仕事');
+    });
+    expect(newId).not.toBeNull();
+    expect(result.current.lists.map((l) => l.name)).toEqual(['デフォルト', '仕事']);
+    expect(result.current.activeListId).toBe(newId);
+    act(() => {
+      result.current.renameList(newId as string, '仕事用');
+    });
+    expect(result.current.lists[1].name).toBe('仕事用');
+    let deleted = false;
+    act(() => {
+      deleted = result.current.deleteList(newId as string);
+    });
+    expect(deleted).toBe(true);
+    expect(result.current.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+    expect(result.current.activeListId).toBe('all');
+  });
+
+  it('デフォルトリストは削除できない', () => {
+    const { result } = renderHook(() => useTasks());
+    let deleted = true;
+    act(() => {
+      deleted = result.current.deleteList('inbox');
+    });
+    expect(deleted).toBe(false);
+    expect(result.current.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+  });
+});
