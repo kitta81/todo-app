@@ -1,0 +1,57 @@
+name: Metrics
+
+# main への push のたびにテスト数とカバレッジを計測し、専用ブランチ metrics の
+# metrics/history.json へ追記する（開発ダッシュボードが時系列グラフに使う）。
+# トリガーは main のみ。metrics ブランチへの push では発火しないため再帰しない。
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# 連続 push でも記録が競合しないよう直列に実行する
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: metrics ブランチを準備する
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git ls-remote --exit-code --heads origin metrics > /dev/null 2>&1; then
+            git clone --depth 1 --branch metrics "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" metrics-branch
+          else
+            # 初回のみ: リポジトリ内のシード（metrics/history.json）でブランチを初期化する
+            mkdir metrics-branch
+            cd metrics-branch
+            git init -b metrics
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+            mkdir -p metrics
+            cp ../metrics/history.json metrics/history.json
+            git add metrics/history.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'chore: metrics 履歴を初期化する'
+            git push origin metrics
+          fi
+      - name: テストとカバレッジを計測して履歴に追記する
+        run: node scripts/metrics/record.mjs --sha "$GITHUB_SHA" --history metrics-branch/metrics/history.json
+      - name: metrics ブランチへ push する
+        working-directory: metrics-branch
+        run: |
+          git add metrics/history.json
+          if git diff --cached --quiet; then
+            echo '変更なし（同じ sha のエントリが既にあるためスキップ）'
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore: metrics を記録する (${GITHUB_SHA})"
+          git push origin metrics
