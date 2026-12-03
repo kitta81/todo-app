@@ -249,6 +249,15 @@ export function parseTags(input: string): string[] {
   ];
 }
 
+// 検索の一致判定。大文字小文字を区別しない部分一致で、本文・タグ・サブタスクを対象にする
+export function matchesQuery(task: Task, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (q === '') return true;
+  if (task.text.toLowerCase().includes(q)) return true;
+  if ((task.tags ?? []).some((tag) => tag.toLowerCase().includes(q))) return true;
+  return (task.subtasks ?? []).some((s) => s.text.toLowerCase().includes(q));
+}
+
 export interface TagCount {
   tag: string;
   count: number;
@@ -681,7 +690,7 @@ export default function App() {
           if (filter === 'done') return t.done;
           return true;
         })
-        .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
+        .filter((t) => matchesQuery(t, query))
         .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
         .map((t) => t.id);
       const visibleIndex = visibleIds.indexOf(id);
@@ -770,7 +779,7 @@ export default function App() {
       if (filter === 'done') return t.done;
       return true;
     })
-    .filter((t) => query.trim() === '' || t.text.includes(query.trim()))
+    .filter((t) => matchesQuery(t, query))
     .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
     .sort((a, b) => {
       // ピン留めしたタスクは並び順によらず先頭側に表示する
