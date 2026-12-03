@@ -175,4 +175,42 @@ describe('useTasks', () => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { updatedAt?: string };
     expect(saved.updatedAt).toBe('2026-11-20T08:30:00.000Z');
   });
+
+  it('adoptData でデータと更新日時がそのまま置き換わり、保存内容にも反映される', () => {
+    const { result } = renderHook(() => useTasks());
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '元のタスク' });
+    });
+    act(() => {
+      result.current.adoptData({
+        tasks: [{ id: 'r1', text: 'クラウドのタスク', done: true }],
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      });
+    });
+    expect(result.current.tasks).toEqual([{ id: 'r1', text: 'クラウドのタスク', done: true }]);
+    expect(result.current.dataUpdatedAt).toBe('2026-12-01T12:00:00.000Z');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { updatedAt?: string };
+    expect(saved.updatedAt).toBe('2026-12-01T12:00:00.000Z');
+  });
+
+  it('resetToGuest で空のゲスト状態に戻る', () => {
+    const { result } = renderHook(() => useTasks());
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '消えるタスク' });
+    });
+    act(() => {
+      result.current.deleteTask(result.current.tasks[0].id);
+    });
+    expect(result.current.undoSnapshot).not.toBeNull();
+    act(() => {
+      result.current.resetToGuest();
+    });
+    expect(result.current.tasks).toEqual([]);
+    expect(result.current.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+    expect(result.current.activeListId).toBe('all');
+    expect(result.current.undoSnapshot).toBeNull();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { tasks: unknown[] };
+    expect(saved.tasks).toEqual([]);
+  });
 });
