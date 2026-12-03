@@ -52,6 +52,8 @@ export function useTasks() {
   // action は Undo バーの文言（削除しました／インポートしました）の出し分けに使う
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // データ全体の最終更新日時。クラウド同期の競合解決（last-write-wins）に使う
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(storageData.updatedAt);
 
   useEffect(() => {
     if (undoSnapshot === null) return;
@@ -60,13 +62,21 @@ export function useTasks() {
   }, [undoSnapshot]);
 
   const isFirstRender = useRef(true);
+  // インポート等で「保存時に使う更新日時」が指定された場合に保持する。次の保存で優先して使う
+  const pendingUpdatedAt = useRef<string | null>(null);
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
+    const updatedAt = pendingUpdatedAt.current ?? new Date().toISOString();
+    pendingUpdatedAt.current = null;
     try {
-      saveTasks(tasks, lists);
+      saveTasks(tasks, lists, updatedAt);
+      // 保存した日時と state を一致させるための同期（外部システムである localStorage の鏡像）。
+      // 日時は保存処理の中でしか確定しないため、この effect 内での setState が必要
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDataUpdatedAt(updatedAt);
     } catch {
       // 保存に失敗してもアプリは動き続ける（容量超過など）
     }
@@ -272,6 +282,8 @@ export function useTasks() {
       }
       setImportError(null);
       setUndoSnapshot({ tasks, lists, action: 'import' });
+      // インポート元の更新日時を引き継ぐ（v5 ファイルの場合）。なければ次の保存で現在時刻が付く
+      pendingUpdatedAt.current = imported.updatedAt;
       setTasks(imported.tasks);
       setLists(imported.lists);
       setActiveListId('all');
@@ -322,6 +334,7 @@ export function useTasks() {
   return {
     tasks,
     lists,
+    dataUpdatedAt,
     activeListId,
     setActiveListId,
     undoSnapshot,

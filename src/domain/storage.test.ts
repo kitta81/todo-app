@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { parseStorageJson, parseTasksJson, serializeTasks, SCHEMA_VERSION } from './storage';
+import {
+  loadStorageData,
+  parseStorageJson,
+  parseTasksJson,
+  serializeTasks,
+  SCHEMA_VERSION,
+  STORAGE_KEY,
+} from './storage';
 import type { Task } from './types';
 
 describe('シリアライズとパース', () => {
@@ -22,8 +29,8 @@ describe('シリアライズとパース', () => {
 });
 
 describe('サブタスクのスキーマ移行', () => {
-  it('スキーマバージョンは4', () => {
-    expect(SCHEMA_VERSION).toBe(4);
+  it('スキーマバージョンは5', () => {
+    expect(SCHEMA_VERSION).toBe(5);
   });
 
   it('v2 のデータはそのまま読み込める', () => {
@@ -155,5 +162,85 @@ describe('複数リストの読み込み補足', () => {
       { id: 'inbox', name: 'デフォルト' },
       { id: 'w1', name: '仕事' },
     ]);
+  });
+});
+
+describe('更新日時の記録（スキーマv5）', () => {
+  it('v5 のデータは updatedAt が保持される', () => {
+    const raw = JSON.stringify({
+      version: 5,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      lists: [{ id: 'inbox', name: 'デフォルト' }],
+      tasks: [{ id: 'a', text: 'x', done: false }],
+    });
+    const data = parseStorageJson(raw);
+    expect(data?.updatedAt).toBe('2026-12-01T10:00:00.000Z');
+    expect(data?.tasks).toHaveLength(1);
+    expect(data?.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+  });
+
+  it('v4 のデータは updatedAt が null（不明）で読み込まれ、タスクとリストは従来どおり取り込まれる', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      lists: [
+        { id: 'inbox', name: 'デフォルト' },
+        { id: 'w1', name: '仕事' },
+      ],
+      tasks: [{ id: 'a', text: 'x', done: false, listId: 'w1' }],
+    });
+    const data = parseStorageJson(raw);
+    expect(data?.updatedAt).toBeNull();
+    expect(data?.tasks).toHaveLength(1);
+    expect(data?.lists).toHaveLength(2);
+  });
+
+  it('v5 で updatedAt が日時として解釈できない場合は null になるが、データは取り込まれる', () => {
+    const raw = JSON.stringify({
+      version: 5,
+      updatedAt: 'not-a-date',
+      tasks: [{ id: 'a', text: 'x', done: false }],
+    });
+    const data = parseStorageJson(raw);
+    expect(data?.updatedAt).toBeNull();
+    expect(data?.tasks).toHaveLength(1);
+  });
+
+  it('v5 で updatedAt が文字列でない場合は null になる', () => {
+    const raw = JSON.stringify({ version: 5, updatedAt: 12345, tasks: [] });
+    expect(parseStorageJson(raw)?.updatedAt).toBeNull();
+  });
+
+  it('v5 で updatedAt がない場合は null になる', () => {
+    const raw = JSON.stringify({ version: 5, tasks: [] });
+    expect(parseStorageJson(raw)?.updatedAt).toBeNull();
+  });
+
+  it('serializeTasks に渡した updatedAt が往復で保持される', () => {
+    const tasks: Task[] = [{ id: 'a', text: 'x', done: false }];
+    const data = parseStorageJson(serializeTasks(tasks, undefined, '2026-12-02T00:00:00.000Z'));
+    expect(data?.updatedAt).toBe('2026-12-02T00:00:00.000Z');
+    expect(data?.tasks).toEqual(tasks);
+  });
+
+  it('loadStorageData は保存済みの updatedAt を返す', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 5,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        tasks: [],
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+      }),
+    );
+    try {
+      expect(loadStorageData().updatedAt).toBe('2026-12-01T00:00:00.000Z');
+    } finally {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('保存データがない場合の updatedAt は null', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    expect(loadStorageData().updatedAt).toBeNull();
   });
 });

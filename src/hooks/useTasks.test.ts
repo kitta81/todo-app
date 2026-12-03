@@ -123,4 +123,56 @@ describe('useTasks', () => {
     expect(result.current.importError).toBe('ファイルの形式が正しくありません');
     expect(result.current.tasks).toEqual([]);
   });
+
+  it('保存済みデータの updatedAt が dataUpdatedAt の初期値として返る', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 5,
+        updatedAt: '2026-12-01T09:00:00.000Z',
+        tasks: [],
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+      }),
+    );
+    const { result } = renderHook(() => useTasks());
+    expect(result.current.dataUpdatedAt).toBe('2026-12-01T09:00:00.000Z');
+  });
+
+  it('データがない場合の dataUpdatedAt は null で、変更すると保存内容とあわせて更新される', () => {
+    const { result } = renderHook(() => useTasks());
+    expect(result.current.dataUpdatedAt).toBeNull();
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '買い物' });
+    });
+    expect(result.current.dataUpdatedAt).not.toBeNull();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      version: number;
+      updatedAt?: string;
+    };
+    expect(saved.version).toBe(5);
+    expect(saved.updatedAt).toBe(result.current.dataUpdatedAt);
+  });
+
+  it('v5 ファイルをインポートすると、ファイルの updatedAt が保持される', async () => {
+    const { result } = renderHook(() => useTasks());
+    const file = new File(
+      [
+        JSON.stringify({
+          version: 5,
+          updatedAt: '2026-11-20T08:30:00.000Z',
+          tasks: [{ id: 'a', text: '取り込んだタスク', done: false }],
+          lists: [{ id: 'inbox', name: 'デフォルト' }],
+        }),
+      ],
+      'tasks.json',
+      { type: 'application/json' },
+    );
+    await act(async () => {
+      await result.current.importTasks(file);
+    });
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.dataUpdatedAt).toBe('2026-11-20T08:30:00.000Z');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { updatedAt?: string };
+    expect(saved.updatedAt).toBe('2026-11-20T08:30:00.000Z');
+  });
 });

@@ -8,7 +8,7 @@
 
 - React + Vite + TypeScript で作ったTODOアプリ。公開先は GitHub Pages（https://kitta81.github.io/todo-app/）
 - UIライブラリは Mantine。独自CSSは持たない方針
-- データはブラウザの localStorage に保存し、スキーマバージョンで管理する（現行 `SCHEMA_VERSION = 4`、旧形式は読み込み時に自動移行）
+- データはブラウザの localStorage に保存し、スキーマバージョンで管理する（現行 `SCHEMA_VERSION = 5`、旧形式は読み込み時に自動移行）
 - PWA 対応（vite-plugin-pwa、自動更新）
 - バージョン管理と CHANGELOG 生成は release-please、デプロイは GitHub Actions から gh-pages ブランチへ自動
 
