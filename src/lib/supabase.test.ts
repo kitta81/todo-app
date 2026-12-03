@@ -10,6 +10,8 @@ interface FakeSdkState {
   upsertArgs: unknown;
   oauthArgs: { provider: string; options?: { redirectTo?: string } } | null;
   signedOut: boolean;
+  authCallback: ((event: string, session: { user: { id: string; email?: string } } | null) => void) | null;
+  unsubscribed: boolean;
 }
 
 // supabase-js の最小限のフェイク。テストごとに状態を持てるよう関数で作る
@@ -20,13 +22,28 @@ function fakeSdkClient() {
     upsertArgs: null,
     oauthArgs: null,
     signedOut: false,
+    authCallback: null,
+    unsubscribed: false,
   };
   const client = {
     auth: {
       getSession: async () => ({
         data: { session: state.sessionUser ? { user: state.sessionUser } : null },
       }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
+      onAuthStateChange: (
+        cb: (event: string, session: { user: { id: string; email?: string } } | null) => void,
+      ) => {
+        state.authCallback = cb;
+        return {
+          data: {
+            subscription: {
+              unsubscribe: () => {
+                state.unsubscribed = true;
+              },
+            },
+          },
+        };
+      },
       signInWithOAuth: async (args: FakeSdkState['oauthArgs']) => {
         state.oauthArgs = args;
         return {};
@@ -123,7 +140,37 @@ describe('Supabase クライアント基盤', () => {
     const loaded = await mod.loadSupabaseClient();
     await loaded?.signInWithGoogle();
     expect(state.oauthArgs?.provider).toBe('google');
-    expect(state.oauthArgs?.options?.redirectTo).toContain('/todo-app/');
+    // リダイレクト先は「現在のオリジン + アプリのベースパス」で組み立てられる
+    expect(state.oauthArgs?.options?.redirectTo).toBe(
+      window.location.origin + import.meta.env.BASE_URL,
+    );
+  });
+
+  it('認証状態の変化が AuthUser に変換されて伝わり、購読解除もできる', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    const { client, state } = fakeSdkClient();
+    createClientMock.mockReturnValue(client);
+    const mod = await import('./supabase');
+    const loaded = await mod.loadSupabaseClient();
+    const received: unknown[] = [];
+    const unsubscribe = loaded?.onAuthStateChange((user) => received.push(user));
+    state.authCallback?.('SIGNED_IN', { user: { id: 'user-9', email: 'b@example.com' } });
+    state.authCallback?.('SIGNED_OUT', null);
+    expect(received).toEqual([{ id: 'user-9', email: 'b@example.com' }, null]);
+    unsubscribe?.();
+    expect(state.unsubscribed).toBe(true);
+  });
+
+  it('signOut が SDK へ委譲される', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    const { client, state } = fakeSdkClient();
+    createClientMock.mockReturnValue(client);
+    const mod = await import('./supabase');
+    const loaded = await mod.loadSupabaseClient();
+    await loaded?.signOut();
+    expect(state.signedOut).toBe(true);
   });
 
   it('user_data の行が UserDataRow に変換され、ない場合は null', async () => {

@@ -101,4 +101,12 @@ describe('useAuth', () => {
     });
     expect(client.signInWithGoogle).toHaveBeenCalled();
   });
+
+  it('設定済みでもクライアントが取得できなければ未ログインのままになる', async () => {
+    isConfiguredMock.mockReturnValue(true);
+    loadClientMock.mockResolvedValue(null);
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+  });
 });
