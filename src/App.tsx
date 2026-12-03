@@ -21,8 +21,10 @@ import {
   todayString,
 } from './domain/logic';
 import { THEME_KEY, loadTheme } from './domain/storage';
+import { useAuth } from './hooks/useAuth';
 import { useTasks } from './hooks/useTasks';
 import { useViewSettings } from './hooks/useViewSettings';
+import { AuthButton } from './components/AuthButton';
 import { ListManager } from './components/ListManager';
 import { StatsPanel } from './components/StatsPanel';
 import { TaskForm } from './components/TaskForm';
@@ -57,6 +59,7 @@ export default function App() {
     listCount,
   } = useTasks();
   const view = useViewSettings();
+  const auth = useAuth();
   const { filter, todayOnly, query, tagFilter, sort, searchOpen, setSearchOpen, showStats } =
     view;
   // App に残す画面側の状態は、全体にまたがるもの（テーマ、ショートカット一覧の開閉）と、
@@ -149,6 +152,14 @@ export default function App() {
         <Group justify="space-between" mb="lg">
           <Title order={1}>TODO</Title>
           <Group gap="xs">
+            {auth.configured && (
+              <AuthButton
+                user={auth.user}
+                loading={auth.loading}
+                onSignIn={() => void auth.signIn()}
+                onSignOut={() => void auth.signOut()}
+              />
+            )}
             <ActionIcon
               variant="default"
               size="lg"

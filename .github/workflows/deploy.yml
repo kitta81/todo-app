@@ -18,7 +18,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Supabase の接続情報は本番デプロイにだけ渡す（PRプレビューには渡さない。design.md §7.6）。
+      # 公開キー（anon key）は公開前提の値のため、リポジトリ変数（vars）で管理する
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - name: Publish to gh-pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:

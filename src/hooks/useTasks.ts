@@ -73,9 +73,7 @@ export function useTasks() {
     pendingUpdatedAt.current = null;
     try {
       saveTasks(tasks, lists, updatedAt);
-      // 保存した日時と state を一致させるための同期（外部システムである localStorage の鏡像）。
-      // 日時は保存処理の中でしか確定しないため、この effect 内での setState が必要
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // 保存した日時と state を一致させる（外部システムである localStorage の鏡像として保持する）
       setDataUpdatedAt(updatedAt);
     } catch {
       // 保存に失敗してもアプリは動き続ける（容量超過など）
