@@ -643,6 +643,48 @@ describe('エクスポートとインポート', () => {
   });
 });
 
+describe('インポートの取り消し', () => {
+  it('インポートを元に戻すとタスクとリストの両方が復元される', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    // リスト「買い物」を追加し（追加したリストが選択状態になる）、そのリストにタスクを入れる
+    await openListManager(user);
+    await user.type(screen.getByLabelText('新しいリスト名'), '買い物');
+    await user.click(screen.getByRole('button', { name: 'リストを追加' }));
+    await user.type(screen.getByLabelText('やること'), '元のタスク');
+    await user.click(screen.getByRole('button', { name: '追加' }));
+    // 別のリスト構成を含むファイルをインポートすると、タスクとリストが丸ごと置き換わる
+    const file = new File(
+      [
+        JSON.stringify({
+          version: 4,
+          lists: [
+            { id: 'inbox', name: 'デフォルト' },
+            { id: 'work', name: '仕事' },
+          ],
+          tasks: [{ id: 'x', text: '取り込んだタスク', done: false, listId: 'work' }],
+        }),
+      ],
+      'tasks.json',
+      { type: 'application/json' },
+    );
+    await user.upload(screen.getByLabelText('インポート'), file);
+    expect(await screen.findByText('取り込んだタスク')).toBeInTheDocument();
+    // Undo バーの文言はインポート用になる（「削除しました」にはならない）
+    expect(screen.getByText('インポートしました')).toBeInTheDocument();
+    expect(screen.queryByText('削除しました')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('リスト：仕事')).toBeInTheDocument();
+    expect(screen.queryByLabelText('リスト：買い物')).not.toBeInTheDocument();
+    // 元に戻すと、インポート前のタスクとリスト構成の両方に戻る
+    await user.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(screen.getByLabelText('リスト：買い物')).toBeInTheDocument();
+    expect(screen.queryByLabelText('リスト：仕事')).not.toBeInTheDocument();
+    expect(screen.queryByText('取り込んだタスク')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /すべてのリスト/ }));
+    expect(screen.getByText('元のタスク')).toBeInTheDocument();
+  });
+});
+
 describe('タグ', () => {
   it('タグを付けて追加でき、バッジが表示される', async () => {
     const user = userEvent.setup();
