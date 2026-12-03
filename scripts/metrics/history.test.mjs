@@ -88,4 +88,22 @@ describe('buildEntry', () => {
     });
     expect(entry.coverage).toBeNull();
   });
+
+  it('カバレッジ集計の一部が欠けている場合は、0で埋めずに coverage を null にする', () => {
+    const entry = buildEntry({
+      date: new Date('2026-12-04T00:00:00.000Z'),
+      sha: '0123456789abcdef0123456789abcdef01234567',
+      testSummary: { numTotalTests: 190, numPassedTests: 190, numFailedTests: 0 },
+      coverageSummary: {
+        total: {
+          statements: { pct: 95.12 },
+          branches: { pct: 91.5 },
+          // functions が欠けている
+          lines: { pct: 97.3 },
+        },
+      },
+      source: 'ci',
+    });
+    expect(entry.coverage).toBeNull();
+  });
 });

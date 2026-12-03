@@ -39,20 +39,34 @@ export function appendEntry(history, entry) {
 
 /**
  * Vitest のテスト集計とカバレッジ集計（coverage-summary.json の内容）から
- * 履歴エントリを組み立てる。カバレッジ集計が無い場合は coverage を null にする。
+ * 履歴エントリを組み立てる。カバレッジ集計が無い場合、または4項目の pct の
+ * いずれかが欠けている場合は、coverage を null にする（不明な値を 0 で
+ * 埋めると、履歴グラフに実在しない 0% が記録されてしまうため）。
  * カバレッジの値は小数第1位までに丸める。
  */
 export function buildEntry({ date, sha, testSummary, coverageSummary, source }) {
+  const total = coverageSummary?.total;
+  const pcts = total
+    ? {
+        statements: total.statements?.pct,
+        branches: total.branches?.pct,
+        functions: total.functions?.pct,
+        lines: total.lines?.pct,
+      }
+    : null;
+  const hasAllPcts =
+    pcts !== null &&
+    Object.values(pcts).every((value) => typeof value === 'number' && Number.isFinite(value));
   return {
     date: toIsoSecond(date),
     sha,
     tests: testSummary.numTotalTests,
-    coverage: coverageSummary
+    coverage: hasAllPcts
       ? {
-          statements: round1(coverageSummary.total.statements.pct),
-          branches: round1(coverageSummary.total.branches.pct),
-          functions: round1(coverageSummary.total.functions.pct),
-          lines: round1(coverageSummary.total.lines.pct),
+          statements: round1(pcts.statements),
+          branches: round1(pcts.branches),
+          functions: round1(pcts.functions),
+          lines: round1(pcts.lines),
         }
       : null,
     source,
