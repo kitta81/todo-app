@@ -123,4 +123,33 @@ describe('useTasks', () => {
     expect(result.current.importError).toBe('ファイルの形式が正しくありません');
     expect(result.current.tasks).toEqual([]);
   });
+
+  it('保存済みデータの updatedAt が dataUpdatedAt の初期値として返る', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 5,
+        updatedAt: '2026-12-01T09:00:00.000Z',
+        tasks: [],
+        lists: [{ id: 'inbox', name: 'デフォルト' }],
+      }),
+    );
+    const { result } = renderHook(() => useTasks());
+    expect(result.current.dataUpdatedAt).toBe('2026-12-01T09:00:00.000Z');
+  });
+
+  it('データがない場合の dataUpdatedAt は null で、変更すると保存内容とあわせて更新される', () => {
+    const { result } = renderHook(() => useTasks());
+    expect(result.current.dataUpdatedAt).toBeNull();
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '買い物' });
+    });
+    expect(result.current.dataUpdatedAt).not.toBeNull();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      version: number;
+      updatedAt?: string;
+    };
+    expect(saved.version).toBe(5);
+    expect(saved.updatedAt).toBe(result.current.dataUpdatedAt);
+  });
 });
