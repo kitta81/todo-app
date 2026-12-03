@@ -62,11 +62,15 @@ export interface TaskStorage {
   version: number;
   tasks: Task[];
   lists?: TaskList[];
+  // データ全体の最終更新日時（ISO 8601）。v5 で追加。クラウド同期の競合解決に使う
+  updatedAt?: string;
 }
 
 export interface StorageData {
   tasks: Task[];
   lists: TaskList[];
+  // 最終更新日時。旧形式や日時が記録されていないデータでは null（不明）
+  updatedAt: string | null;
 }
 
 export interface TagCount {
