@@ -21,11 +21,15 @@ import {
   todayString,
 } from './domain/logic';
 import { THEME_KEY, loadTheme } from './domain/storage';
+import type { SupabaseClientLike } from './lib/supabase';
+import { loadSupabaseClient } from './lib/supabase';
 import { useAuth } from './hooks/useAuth';
+import { useCloudSync } from './hooks/useCloudSync';
 import { useTasks } from './hooks/useTasks';
 import { useViewSettings } from './hooks/useViewSettings';
 import { AuthButton } from './components/AuthButton';
 import { ListManager } from './components/ListManager';
+import { SyncConflictDialog } from './components/SyncConflictDialog';
 import { StatsPanel } from './components/StatsPanel';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
@@ -35,6 +39,7 @@ export default function App() {
   const {
     tasks,
     lists,
+    dataUpdatedAt,
     activeListId,
     setActiveListId,
     undoSnapshot,
@@ -53,6 +58,8 @@ export default function App() {
     exportTasks,
     importTasks,
     undoDelete,
+    adoptData,
+    resetToGuest,
     addList,
     renameList,
     deleteList,
@@ -60,6 +67,29 @@ export default function App() {
   } = useTasks();
   const view = useViewSettings();
   const auth = useAuth();
+  // 同期用クライアントは、ログイン機能が有効な場合だけ読み込む（supabase-js は動的 import）
+  const [syncClient, setSyncClient] = useState<SupabaseClientLike | null>(null);
+  useEffect(() => {
+    if (!auth.configured) return;
+    let cancelled = false;
+    void loadSupabaseClient().then((client) => {
+      if (!cancelled) setSyncClient(client);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.configured]);
+  const sync = useCloudSync({
+    user: auth.user,
+    client: syncClient,
+    data: { tasks, lists, updatedAt: dataUpdatedAt },
+    onAdoptRemote: adoptData,
+  });
+  // ログアウト時はアカウントのデータを端末に残さず、ゲスト状態に戻す
+  const handleSignOut = async () => {
+    await auth.signOut();
+    resetToGuest();
+  };
   const { filter, todayOnly, query, tagFilter, sort, searchOpen, setSearchOpen, showStats } =
     view;
   // App に残す画面側の状態は、全体にまたがるもの（テーマ、ショートカット一覧の開閉）と、
@@ -157,7 +187,7 @@ export default function App() {
                 user={auth.user}
                 loading={auth.loading}
                 onSignIn={() => void auth.signIn()}
-                onSignOut={() => void auth.signOut()}
+                onSignOut={() => void handleSignOut()}
               />
             )}
             <ActionIcon
@@ -205,6 +235,7 @@ export default function App() {
           </Paper>
         )}
         <TaskForm inputRef={inputRef} onAddTask={addTask} />
+        <SyncConflictDialog opened={sync.conflict !== null} onResolve={sync.resolveConflict} />
         <ListManager
           lists={lists}
           totalCount={tasks.length}

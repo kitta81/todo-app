@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Priority, Repeat, SortKey, Task, TaskList } from '../domain/types';
-import { DEFAULT_LIST_ID } from '../domain/types';
+import type { Priority, Repeat, SortKey, StorageData, Task, TaskList } from '../domain/types';
+import { DEFAULT_LIST_ID, defaultLists } from '../domain/types';
 import { filterTasks, nextDueDate, parseTags, todayString } from '../domain/logic';
 import type { TaskFilterCriteria } from '../domain/logic';
 import {
@@ -298,6 +298,28 @@ export function useTasks() {
     setUndoSnapshot(null);
   };
 
+  // クラウドから取得したデータでローカルを置き換える（同期の取り込み）。
+  // 更新日時もそのまま引き継ぎ、保存内容にも反映させる
+  const adoptData = (data: StorageData) => {
+    setUndoSnapshot(null);
+    pendingUpdatedAt.current = data.updatedAt;
+    setTasks(data.tasks);
+    setLists(data.lists);
+    setActiveListId((prev) =>
+      prev === 'all' || data.lists.some((l) => l.id === prev) ? prev : 'all',
+    );
+  };
+
+  // ログアウト時にゲスト状態（空）へ戻す。端末に前ユーザーのデータを残さないため
+  const resetToGuest = () => {
+    setUndoSnapshot(null);
+    setImportError(null);
+    pendingUpdatedAt.current = null;
+    setTasks([]);
+    setLists(defaultLists());
+    setActiveListId('all');
+  };
+
   // 追加できたら新しいリストの ID を返す（呼び出し側でフォームをクリアするため）
   const addList = (name: string): string | null => {
     const trimmed = name.trim();
@@ -351,6 +373,8 @@ export function useTasks() {
     exportTasks,
     importTasks,
     undoDelete,
+    adoptData,
+    resetToGuest,
     addList,
     renameList,
     deleteList,
