@@ -96,7 +96,7 @@ export function TaskList({
 }: TaskListProps) {
   return (
     <Stack component="ul" gap="xs" style={{ margin: '16px 0 0', padding: 0, listStyle: 'none' }}>
-      {tasks.map((task) => (
+      {tasks.map((task, index) => (
         <Paper
           component="li"
           key={task.id}
@@ -219,9 +219,8 @@ export function TaskList({
                       onClick={() => onMoveTask(task.id, -1)}
                       disabled={
                         sort !== 'manual' ||
-                        tasks.indexOf(task) === 0 ||
-                        (!(task.pinned ?? false) &&
-                          (tasks[tasks.indexOf(task) - 1]?.pinned ?? false))
+                        index === 0 ||
+                        (!(task.pinned ?? false) && (tasks[index - 1]?.pinned ?? false))
                       }
                       aria-label={`${task.text} を上へ`}
                     >
@@ -233,9 +232,8 @@ export function TaskList({
                       onClick={() => onMoveTask(task.id, 1)}
                       disabled={
                         sort !== 'manual' ||
-                        tasks.indexOf(task) === tasks.length - 1 ||
-                        ((task.pinned ?? false) &&
-                          !(tasks[tasks.indexOf(task) + 1]?.pinned ?? false))
+                        index === tasks.length - 1 ||
+                        ((task.pinned ?? false) && !(tasks[index + 1]?.pinned ?? false))
                       }
                       aria-label={`${task.text} を下へ`}
                     >
