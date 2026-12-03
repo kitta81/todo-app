@@ -173,6 +173,20 @@ describe('Supabase クライアント基盤', () => {
     expect(state.signedOut).toBe(true);
   });
 
+  it('クライアント生成に失敗した場合は null が返り、次回の呼び出しで再試行できる', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    createClientMock.mockImplementation(() => {
+      throw new Error('network error');
+    });
+    const mod = await import('./supabase');
+    await expect(mod.loadSupabaseClient()).resolves.toBeNull();
+    // 失敗がキャッシュされず、復帰後の再試行で成功する
+    const { client } = fakeSdkClient();
+    createClientMock.mockReturnValue(client);
+    await expect(mod.loadSupabaseClient()).resolves.not.toBeNull();
+  });
+
   it('user_data の行が UserDataRow に変換され、ない場合は null', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');

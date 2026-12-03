@@ -133,14 +133,20 @@ function wrapClient(sdk: SdkClient): SupabaseClientLike {
 
 let cachedClient: Promise<SupabaseClientLike | null> | null = null;
 
-// クライアントの読み込み（シングルトン）。未設定なら null を返す
+// クライアントの読み込み（シングルトン）。未設定なら null を返す。
+// 読み込みに失敗した場合も null を返し、キャッシュを破棄して次回の呼び出しで再試行できるようにする
 export function loadSupabaseClient(): Promise<SupabaseClientLike | null> {
   if (cachedClient) return cachedClient;
   cachedClient = (async () => {
     const config = readConfig();
     if (config === null) return null;
-    const { createClient } = await import('@supabase/supabase-js');
-    return wrapClient(createClient(config.url, config.anonKey) as unknown as SdkClient);
+    try {
+      const { createClient } = await import('@supabase/supabase-js');
+      return wrapClient(createClient(config.url, config.anonKey) as unknown as SdkClient);
+    } catch {
+      cachedClient = null;
+      return null;
+    }
   })();
   return cachedClient;
 }

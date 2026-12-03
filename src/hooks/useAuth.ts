@@ -14,20 +14,22 @@ export function useAuth() {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
     void (async () => {
-      const client = await loadSupabaseClient();
-      if (cancelled) return;
-      if (client === null) {
-        setLoading(false);
-        return;
+      try {
+        const client = await loadSupabaseClient();
+        if (cancelled) return;
+        if (client === null) return;
+        clientRef.current = client;
+        const current = await client.getSessionUser();
+        if (cancelled) return;
+        setUser(current);
+        unsubscribe = client.onAuthStateChange((next) => {
+          if (!cancelled) setUser(next);
+        });
+      } catch {
+        // 認証基盤の読み込みに失敗しても、アプリ自体はゲストとして使えるようにする
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      clientRef.current = client;
-      const current = await client.getSessionUser();
-      if (cancelled) return;
-      setUser(current);
-      setLoading(false);
-      unsubscribe = client.onAuthStateChange((next) => {
-        if (!cancelled) setUser(next);
-      });
     })();
     return () => {
       cancelled = true;
@@ -36,13 +38,21 @@ export function useAuth() {
   }, [configured]);
 
   const signIn = async () => {
-    const client = clientRef.current ?? (await loadSupabaseClient());
-    clientRef.current = client;
-    await client?.signInWithGoogle();
+    try {
+      const client = clientRef.current ?? (await loadSupabaseClient());
+      clientRef.current = client;
+      await client?.signInWithGoogle();
+    } catch (error) {
+      console.error('ログイン処理に失敗しました', error);
+    }
   };
 
   const signOut = async () => {
-    await clientRef.current?.signOut();
+    try {
+      await clientRef.current?.signOut();
+    } catch (error) {
+      console.error('ログアウト処理に失敗しました', error);
+    }
   };
 
   return { configured, user, loading, signIn, signOut };

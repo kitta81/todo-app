@@ -109,4 +109,28 @@ describe('useAuth', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.user).toBeNull();
   });
+
+  it('クライアント取得が例外で失敗しても読み込み中が解除され、未ログインのままになる', async () => {
+    isConfiguredMock.mockReturnValue(true);
+    loadClientMock.mockRejectedValue(new Error('load failed'));
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+  });
+
+  it('signIn の失敗は例外として伝播しない', async () => {
+    isConfiguredMock.mockReturnValue(true);
+    const client = fakeClient(null);
+    client.signInWithGoogle = vi.fn(async () => {
+      throw new Error('oauth failed');
+    });
+    loadClientMock.mockResolvedValue(client);
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(
+      act(async () => {
+        await result.current.signIn();
+      }),
+    ).resolves.not.toThrow();
+  });
 });
