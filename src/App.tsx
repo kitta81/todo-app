@@ -17,8 +17,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-
-import type { Filter, Priority, Repeat, SortKey, Task, TaskList, Theme } from './domain/types';
+import type { Filter, Priority, Repeat, SortKey, Task, Theme } from './domain/types';
 import {
   DEFAULT_LIST_ID,
   DEFAULT_LIST_NAME,
@@ -33,19 +32,10 @@ import {
   isDueToday,
   isDueTomorrow,
   isOverdue,
-  nextDueDate,
-  parseTags,
   todayString,
 } from './domain/logic';
-import {
-  ACTIVE_LIST_KEY,
-  THEME_KEY,
-  loadStorageData,
-  loadTheme,
-  parseStorageJson,
-  saveTasks,
-  serializeTasks,
-} from './domain/storage';
+import { THEME_KEY, loadTheme } from './domain/storage';
+import { useTasks } from './hooks/useTasks';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'すべて' },
@@ -60,19 +50,32 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 export default function App() {
-  const [storageData] = useState(loadStorageData);
-  const [tasks, setTasks] = useState<Task[]>(storageData.tasks);
-  const [lists, setLists] = useState<TaskList[]>(storageData.lists);
-  const [activeListId, setActiveListId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(ACTIVE_LIST_KEY);
-      if (saved === 'all') return 'all';
-      if (saved && storageData.lists.some((l) => l.id === saved)) return saved;
-    } catch {
-      // 保存済みリストが読めない場合は「すべてのリスト」で開始する
-    }
-    return 'all';
-  });
+  const {
+    tasks,
+    lists,
+    activeListId,
+    setActiveListId,
+    undoSnapshot,
+    importError,
+    addTask,
+    toggleTask,
+    deleteTask,
+    togglePin,
+    updateTask,
+    addSubtask,
+    toggleSubtask,
+    deleteSubtask,
+    moveTask,
+    reorderByDrag,
+    clearCompleted,
+    exportTasks,
+    importTasks,
+    undoDelete,
+    addList,
+    renameList,
+    deleteList,
+    listCount,
+  } = useTasks();
   const [newListName, setNewListName] = useState<string>('');
   const [renaming, setRenaming] = useState(false);
   const [renameInput, setRenameInput] = useState<string>('');
@@ -92,78 +95,9 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [manageLists, setManageLists] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // Undo 用のスナップショット。インポートも対象になるため、タスクとリストをセットで保持する。
-  // action は Undo バーの文言（削除しました／インポートしました）の出し分けに使う
-  const [undoSnapshot, setUndoSnapshot] = useState<{
-    tasks: Task[];
-    lists: TaskList[];
-    action: 'delete' | 'import';
-  } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
   const [subInputs, setSubInputs] = useState<Record<string, string>>({});
-
-  const reorderByDrag = (targetId: string) => {
-    if (sort !== 'manual') return;
-    if (dragId === null || dragId === targetId) return;
-    const dragged = tasks.find((t) => t.id === dragId);
-    const target = tasks.find((t) => t.id === targetId);
-    // ピン留めの境界を越える並び替えは表示に反映されないため行わない
-    if (dragged && target && (dragged.pinned ?? false) !== (target.pinned ?? false)) {
-      setDragId(null);
-      return;
-    }
-    setUndoSnapshot(null);
-    setTasks((prev) => {
-      const from = prev.findIndex((t) => t.id === dragId);
-      const to = prev.findIndex((t) => t.id === targetId);
-      if (from < 0 || to < 0) return prev;
-      const next = [...prev];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
-    setDragId(null);
-  };
-
-  useEffect(() => {
-    if (undoSnapshot === null) return;
-    const timer = setTimeout(() => setUndoSnapshot(null), 5000);
-    return () => clearTimeout(timer);
-  }, [undoSnapshot]);
-
-  const [importError, setImportError] = useState<string | null>(null);
-
-  const exportTasks = () => {
-    const blob = new Blob([serializeTasks(tasks, lists)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'todo-app-tasks.json';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importTasks = async (file: File | null) => {
-    if (!file) return;
-    const imported = parseStorageJson(await file.text());
-    if (imported === null) {
-      setImportError('ファイルの形式が正しくありません');
-      return;
-    }
-    setImportError(null);
-    setUndoSnapshot({ tasks, lists, action: 'import' });
-    setTasks(imported.tasks);
-    setLists(imported.lists);
-    setActiveListId('all');
-  };
-
-  const undoDelete = () => {
-    if (undoSnapshot === null) return;
-    setTasks(undoSnapshot.tasks);
-    setLists(undoSnapshot.lists);
-    setUndoSnapshot(null);
-  };
   const [editText, setEditText] = useState<string>('');
   const [editDue, setEditDue] = useState<string>('');
   const [editPriority, setEditPriority] = useState<Priority | ''>('');
@@ -218,89 +152,16 @@ export default function App() {
     }
   }, [theme]);
 
-  const isFirstRender = useRef(true);
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    try {
-      saveTasks(tasks, lists);
-    } catch {
-      // 保存に失敗してもアプリは動き続ける（容量超過など）
-    }
-  }, [tasks, lists]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACTIVE_LIST_KEY, activeListId);
-    } catch {
-      // 選択中リストの保存に失敗しても表示は切り替える
-    }
-  }, [activeListId]);
-
-  const addTask = (e: FormEvent<HTMLFormElement>) => {
+  const handleAddTask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setUndoSnapshot(null);
-    const text = input.trim();
-    if (!text) return;
-    setTasks((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        text,
-        done: false,
-        ...(due ? { due } : {}),
-        ...(priority ? { priority } : {}),
-        ...(parseTags(tagsInput).length > 0 ? { tags: parseTags(tagsInput) } : {}),
-        ...(repeat ? { repeat } : {}),
-        ...(activeListId !== 'all' ? { listId: activeListId } : {}),
-      },
-    ]);
-    setInput('');
-    setDue('');
-    setPriority('');
-    setTagsInput('');
-    setRepeat('');
-    inputRef.current?.focus();
-  };
-
-  const toggleTask = (id: string) => {
-    setUndoSnapshot(null);
-    setTasks((prev) => {
-      const target = prev.find((t) => t.id === id);
-      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
-      // 繰り返しタスクを完了したら、次回のタスクを自動で追加する
-      if (target && !target.done && target.repeat) {
-        next.push({
-          ...target,
-          id: crypto.randomUUID(),
-          done: false,
-          due: nextDueDate(target.due, target.repeat, todayString()),
-          // 次回分のサブタスクは未完了にリセットし、IDも振り直して引き継ぐ
-          ...(target.subtasks
-            ? {
-                subtasks: target.subtasks.map((s) => ({
-                  ...s,
-                  id: crypto.randomUUID(),
-                  done: false,
-                })),
-              }
-            : {}),
-        });
-      }
-      return next;
-    });
-  };
-
-  const deleteTask = (id: string) => {
-    setUndoSnapshot({ tasks, lists, action: 'delete' });
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  const togglePin = (id: string) => {
-    setUndoSnapshot(null);
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)));
+    if (addTask({ text: input, due, priority, tagsInput, repeat })) {
+      setInput('');
+      setDue('');
+      setPriority('');
+      setTagsInput('');
+      setRepeat('');
+      inputRef.current?.focus();
+    }
   };
 
   const toggleSubtasksOpen = (id: string) => {
@@ -309,46 +170,10 @@ export default function App() {
     );
   };
 
-  const addSubtask = (taskId: string) => {
-    const text = (subInputs[taskId] ?? '').trim();
-    if (!text) return;
-    setUndoSnapshot(null);
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              subtasks: [...(t.subtasks ?? []), { id: crypto.randomUUID(), text, done: false }],
-            }
-          : t,
-      ),
-    );
-    setSubInputs((prev) => ({ ...prev, [taskId]: '' }));
-  };
-
-  const toggleSubtask = (taskId: string, subId: string) => {
-    setUndoSnapshot(null);
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              subtasks: (t.subtasks ?? []).map((s) =>
-                s.id === subId ? { ...s, done: !s.done } : s,
-              ),
-            }
-          : t,
-      ),
-    );
-  };
-
-  const deleteSubtask = (taskId: string, subId: string) => {
-    setUndoSnapshot(null);
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId ? { ...t, subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId) } : t,
-      ),
-    );
+  const handleAddSubtask = (taskId: string) => {
+    if (addSubtask(taskId, subInputs[taskId] ?? '')) {
+      setSubInputs((prev) => ({ ...prev, [taskId]: '' }));
+    }
   };
 
   const startEdit = (task: Task) => {
@@ -361,26 +186,13 @@ export default function App() {
   };
 
   const saveEdit = (id: string) => {
-    setUndoSnapshot(null);
-    const text = editText.trim();
-    if (text) {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === id
-            ? {
-                ...t,
-                text,
-                ...(editDue ? { due: editDue } : { due: undefined }),
-                ...(editPriority ? { priority: editPriority } : { priority: undefined }),
-                ...(parseTags(editTags).length > 0
-                  ? { tags: parseTags(editTags) }
-                  : { tags: undefined }),
-                ...(editRepeat ? { repeat: editRepeat } : { repeat: undefined }),
-              }
-            : t,
-        ),
-      );
-    }
+    updateTask(id, {
+      text: editText,
+      due: editDue,
+      priority: editPriority,
+      tagsInput: editTags,
+      repeat: editRepeat,
+    });
     setEditingId(null);
   };
 
@@ -390,47 +202,20 @@ export default function App() {
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
 
-  const moveTask = (id: string, direction: -1 | 1) => {
-    setUndoSnapshot(null);
-    setTasks((prev) => {
-      const visibleIds = filterTasks(prev, {
-        activeListId,
-        todayOnly,
-        filter,
-        query,
-        tagFilter,
-        today,
-      }).map((t) => t.id);
-      const visibleIndex = visibleIds.indexOf(id);
-      const neighborId = visibleIds[visibleIndex + direction];
-      if (visibleIndex < 0 || neighborId === undefined) return prev;
-      const current = prev.find((t) => t.id === id);
-      const neighbor = prev.find((t) => t.id === neighborId);
-      // ピン留めの境界を越える移動は表示に反映されないため行わない
-      if (!current || !neighbor || (current.pinned ?? false) !== (neighbor.pinned ?? false)) {
-        return prev;
-      }
-      const index = prev.findIndex((t) => t.id === id);
-      const target = prev.findIndex((t) => t.id === neighborId);
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+  const handleMoveTask = (id: string, direction: -1 | 1) => {
+    moveTask(id, direction, { activeListId, todayOnly, filter, query, tagFilter, today });
   };
 
-  const clearCompleted = () => {
-    setUndoSnapshot({ tasks, lists, action: 'delete' });
-    setTasks((prev) => prev.filter((t) => !t.done));
+  const handleDrop = (targetId: string) => {
+    reorderByDrag(dragId, targetId, sort);
+    setDragId(null);
   };
 
-  const addList = () => {
-    const name = newListName.trim();
-    if (!name) return;
-    const id = crypto.randomUUID();
-    setLists((prev) => [...prev, { id, name }]);
-    setNewListName('');
-    setRenaming(false);
-    setActiveListId(id);
+  const handleAddList = () => {
+    if (addList(newListName) !== null) {
+      setNewListName('');
+      setRenaming(false);
+    }
   };
 
   const startRenameList = () => {
@@ -442,27 +227,15 @@ export default function App() {
   };
 
   const saveRenameList = () => {
-    const name = renameInput.trim();
-    if (name) {
-      setLists((prev) => prev.map((l) => (l.id === activeListId ? { ...l, name } : l)));
+    renameList(activeListId, renameInput);
+    setRenaming(false);
+  };
+
+  const handleDeleteList = () => {
+    if (deleteList(activeListId)) {
+      setRenaming(false);
     }
-    setRenaming(false);
   };
-
-  const deleteActiveList = () => {
-    // デフォルトリストは削除できない（所属先のないタスクの受け皿のため）
-    if (activeListId === 'all' || activeListId === DEFAULT_LIST_ID) return;
-    setUndoSnapshot(null);
-    setTasks((prev) =>
-      prev.map((t) => (t.listId === activeListId ? { ...t, listId: undefined } : t)),
-    );
-    setLists((prev) => prev.filter((l) => l.id !== activeListId));
-    setRenaming(false);
-    setActiveListId('all');
-  };
-
-  const listCount = (id: string): number =>
-    tasks.filter((t) => (t.listId ?? DEFAULT_LIST_ID) === id).length;
 
   const allTags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
   const remaining = tasks.filter((t) => !t.done).length;
@@ -534,7 +307,7 @@ export default function App() {
             </Stack>
           </Paper>
         )}
-        <form onSubmit={addTask}>
+        <form onSubmit={handleAddTask}>
           <Group align="flex-end" grow={false} wrap="wrap">
             <TextInput
               ref={inputRef}
@@ -646,14 +419,14 @@ export default function App() {
               onChange={(e) => setNewListName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter') addList();
+                if (e.key === 'Enter') handleAddList();
               }}
               placeholder="新しいリスト名"
               aria-label="新しいリスト名"
               size="sm"
               style={{ flex: '1 1 140px', minWidth: 0 }}
             />
-            <Button size="sm" variant="default" onClick={addList}>
+            <Button size="sm" variant="default" onClick={handleAddList}>
               リストを追加
             </Button>
             {activeListId !== 'all' && !renaming && (
@@ -662,7 +435,7 @@ export default function App() {
               </Button>
             )}
             {activeListId !== 'all' && activeListId !== DEFAULT_LIST_ID && !renaming && (
-              <Button size="sm" variant="subtle" color="red" onClick={deleteActiveList}>
+              <Button size="sm" variant="subtle" color="red" onClick={handleDeleteList}>
                 リストを削除
               </Button>
             )}
@@ -908,7 +681,7 @@ export default function App() {
               onDragStart={() => setDragId(task.id)}
               onDragEnd={() => setDragId(null)}
               onDragOver={(e) => e.preventDefault()}
-              onDrop={() => reorderByDrag(task.id)}
+              onDrop={() => handleDrop(task.id)}
               style={dragId === task.id ? { opacity: 0.5 } : undefined}
             >
               <Stack gap={6}>
@@ -1024,7 +797,7 @@ export default function App() {
                         <ActionIcon
                           variant="subtle"
                           size="lg"
-                          onClick={() => moveTask(task.id, -1)}
+                          onClick={() => handleMoveTask(task.id, -1)}
                           disabled={
                             sort !== 'manual' ||
                             visibleTasks.indexOf(task) === 0 ||
@@ -1038,7 +811,7 @@ export default function App() {
                         <ActionIcon
                           variant="subtle"
                           size="lg"
-                          onClick={() => moveTask(task.id, 1)}
+                          onClick={() => handleMoveTask(task.id, 1)}
                           disabled={
                             sort !== 'manual' ||
                             visibleTasks.indexOf(task) === visibleTasks.length - 1 ||
@@ -1173,7 +946,7 @@ export default function App() {
                             }
                             onKeyDown={(e) => {
                               if (e.nativeEvent.isComposing) return;
-                              if (e.key === 'Enter') addSubtask(task.id);
+                              if (e.key === 'Enter') handleAddSubtask(task.id);
                             }}
                             placeholder="サブタスクを入力"
                             aria-label={`${task.text} の新しいサブタスク`}
@@ -1183,7 +956,7 @@ export default function App() {
                           <Button
                             type="button"
                             size="sm"
-                            onClick={() => addSubtask(task.id)}
+                            onClick={() => handleAddSubtask(task.id)}
                             aria-label={`${task.text} にサブタスクを追加`}
                           >
                             追加
