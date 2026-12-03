@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useTasks } from './useTasks';
 import { STORAGE_KEY } from '../domain/storage';
 
@@ -111,5 +111,16 @@ describe('useTasks', () => {
     });
     expect(deleted).toBe(false);
     expect(result.current.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
+  });
+
+  it('ファイルの読み込みに失敗したインポートは形式エラーになる', async () => {
+    const { result } = renderHook(() => useTasks());
+    const file = new File(['x'], 'tasks.json', { type: 'application/json' });
+    vi.spyOn(file, 'text').mockRejectedValue(new Error('read error'));
+    await act(async () => {
+      await result.current.importTasks(file);
+    });
+    expect(result.current.importError).toBe('ファイルの形式が正しくありません');
+    expect(result.current.tasks).toEqual([]);
   });
 });

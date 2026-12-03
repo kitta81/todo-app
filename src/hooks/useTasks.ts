@@ -264,16 +264,21 @@ export function useTasks() {
 
   const importTasks = async (file: File | null) => {
     if (!file) return;
-    const imported = parseStorageJson(await file.text());
-    if (imported === null) {
+    try {
+      const imported = parseStorageJson(await file.text());
+      if (imported === null) {
+        setImportError('ファイルの形式が正しくありません');
+        return;
+      }
+      setImportError(null);
+      setUndoSnapshot({ tasks, lists, action: 'import' });
+      setTasks(imported.tasks);
+      setLists(imported.lists);
+      setActiveListId('all');
+    } catch {
+      // ファイルの読み込み自体に失敗した場合も、形式エラーとして扱う
       setImportError('ファイルの形式が正しくありません');
-      return;
     }
-    setImportError(null);
-    setUndoSnapshot({ tasks, lists, action: 'import' });
-    setTasks(imported.tasks);
-    setLists(imported.lists);
-    setActiveListId('all');
   };
 
   const undoDelete = () => {
