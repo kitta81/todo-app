@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.6.0...todo-app-v0.7.0) (2026-12-03)
+
+
+### 新機能
+
+* テスト数とカバレッジの履歴を metrics ブランチに自動蓄積する ([c047136](https://github.com/kitta81/todo-app/commit/c047136996d93033bd243e85bee44d5694f96b97))
+* テスト数とカバレッジの履歴を metrics ブランチへ自動記録する仕組みを追加（[#128](https://github.com/kitta81/todo-app/issues/128)） ([c002efe](https://github.com/kitta81/todo-app/commit/c002efea2c61cbe3131de138a018f762fd4d071e))
+
+
+### 修正
+
+* レビュー指摘対応（カバレッジ集計の欠損を null 扱いに、一時ディレクトリの掃除、引数解析の堅牢化）（[#128](https://github.com/kitta81/todo-app/issues/128)） ([4e15f50](https://github.com/kitta81/todo-app/commit/4e15f50be50bed5e6b242aa419abdeb0d8cbaf7e))
+
 ## [0.6.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.5.0...todo-app-v0.6.0) (2026-12-03)
 
 
