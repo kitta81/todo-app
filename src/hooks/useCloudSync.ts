@@ -135,13 +135,18 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
     }
     const local = dataRef.current;
     const stamp = local.updatedAt ?? new Date().toISOString();
-    lastSyncedStampRef.current = stamp;
     if (local.updatedAt === null) {
       adoptRef.current({ ...local, updatedAt: stamp });
     }
-    void client.upsertUserData(user.id, buildRow(local, stamp)).catch(() => {
-      // 保存に失敗してもローカルは正のまま。次の変更時に再送される
-    });
+    void (async () => {
+      try {
+        await client.upsertUserData(user.id, buildRow(local, stamp));
+        // 同期済みの印は、保存が成功してから付ける（失敗時に再送されなくなるのを防ぐ）
+        lastSyncedStampRef.current = stamp;
+      } catch {
+        // 保存に失敗してもローカルは正のまま。同期済み扱いにしないため、次の変更時に再送される
+      }
+    })();
   };
 
   return { conflict, resolveConflict };

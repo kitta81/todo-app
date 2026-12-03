@@ -205,6 +205,28 @@ describe('useCloudSync の初回同期', () => {
       expect(adopted.tasks).not.toEqual([remoteTask]);
     }
   });
+
+  it('競合解決のアップロードに失敗した場合は、同期済み扱いにならず再送される', async () => {
+    vi.useFakeTimers();
+    const client = fakeClient();
+    client.fetchUserData.mockResolvedValue(remoteRow([remoteTask], '2026-12-01T00:00:00.000Z'));
+    client.upsertUserData.mockRejectedValueOnce(new Error('network error'));
+    const props = { ...baseProps(client), data: storageData([localTask], null) };
+    const { result, rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    await act(async () => undefined);
+    expect(result.current.conflict).not.toBeNull();
+    await act(async () => {
+      result.current.resolveConflict('local');
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 失敗したので同期済み扱いにならず、刻まれた更新日時を持つデータへの変化で再送される
+    const adopted = (props.onAdoptRemote as Mock).mock.calls[0][0] as StorageData;
+    rerender({ ...props, data: adopted });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('useCloudSync のログイン中の保存', () => {
