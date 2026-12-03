@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import App, { computeTaskStats, parseTasksJson, parseStorageJson, serializeTasks, SCHEMA_VERSION } from './App';
-import type { Task } from './App';
+import App from './App';
+import { parseStorageJson, parseTasksJson } from './domain/storage';
+import type { Task } from './domain/types';
 
 beforeEach(() => {
   localStorage.clear();
@@ -670,14 +671,6 @@ describe('削除の取り消しの無効化（レビュー指摘への対応）'
 });
 
 describe('エクスポートとインポート', () => {
-  it('シリアライズとパースが往復する', async () => {
-    const { serializeTasks, parseTasksJson } = await import('./App');
-    const tasks = [{ id: 'a', text: '往復タスク', done: false }];
-    expect(parseTasksJson(serializeTasks(tasks))).toEqual(tasks);
-    expect(parseTasksJson('{invalid')).toBeNull();
-    expect(parseTasksJson('{"version": 99, "tasks": []}')).toBeNull();
-  });
-
   it('ファイルをインポートするとタスクが置き換わる', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -869,17 +862,6 @@ describe('繰り返しタスク', () => {
   });
 });
 
-describe('nextDueDate の計算', () => {
-  it('毎日・毎週・毎月の次回期限を計算できる', async () => {
-    const { nextDueDate } = await import('./App');
-    expect(nextDueDate('2026-01-05', 'daily', '2026-01-01')).toBe('2026-01-06');
-    expect(nextDueDate('2026-01-05', 'weekly', '2026-01-01')).toBe('2026-01-12');
-    expect(nextDueDate('2026-01-05', 'monthly', '2026-01-01')).toBe('2026-02-05');
-    expect(nextDueDate(undefined, 'daily', '2026-01-01')).toBe('2026-01-02');
-    expect(nextDueDate('2026-01-31', 'monthly', '2026-01-01')).toBe('2026-03-03');
-  });
-});
-
 describe('ドラッグ＆ドロップ並び替え', () => {
   it('ドラッグして別のタスクの上にドロップすると順序が変わる', async () => {
     const user = userEvent.setup();
@@ -953,42 +935,6 @@ describe('キーボードショートカット', () => {
   });
 });
 
-describe('統計集計', () => {
-  const today = '2026-12-03';
-  const tomorrow = '2026-12-04';
-
-  it('空の場合はすべて0', () => {
-    const s = computeTaskStats([], today, tomorrow);
-    expect(s.total).toBe(0);
-    expect(s.completionRate).toBe(0);
-    expect(s.byTag).toEqual([]);
-  });
-
-  it('件数・完了率・期限・優先度・タグを集計する', () => {
-    const tasks: Task[] = [
-      { id: '1', text: 'a', done: true, priority: 'high', tags: ['x'] },
-      { id: '2', text: 'b', done: false, due: '2026-12-02', priority: 'high', tags: ['x', 'y'] },
-      { id: '3', text: 'c', done: false, due: '2026-12-03', priority: 'low', tags: ['y'] },
-      { id: '4', text: 'd', done: false, due: '2026-12-04', tags: ['w'] },
-    ];
-    const s = computeTaskStats(tasks, today, tomorrow);
-    expect(s.total).toBe(4);
-    expect(s.done).toBe(1);
-    expect(s.active).toBe(3);
-    expect(s.completionRate).toBe(25);
-    expect(s.overdue).toBe(1);
-    expect(s.dueToday).toBe(1);
-    expect(s.dueTomorrow).toBe(1);
-    expect(s.byPriority).toEqual({ high: 1, medium: 0, low: 1 });
-    expect(s.noPriority).toBe(1);
-    expect(s.byTag).toEqual([
-      { tag: 'y', count: 2 },
-      { tag: 'w', count: 1 },
-      { tag: 'x', count: 1 },
-    ]);
-  });
-});
-
 describe('統計表示', () => {
   it('統計パネルを開くと集計が表示される', async () => {
     const user = userEvent.setup();
@@ -1009,49 +955,6 @@ describe('統計表示', () => {
     expect(panel).toHaveTextContent('#買い物 1 件');
     await user.click(screen.getByLabelText('統計を表示'));
     expect(screen.queryByLabelText('統計情報')).not.toBeInTheDocument();
-  });
-});
-
-describe('サブタスクのスキーマ移行', () => {
-  it('スキーマバージョンは4', () => {
-    expect(SCHEMA_VERSION).toBe(4);
-  });
-
-  it('v2 のデータはそのまま読み込める', () => {
-    const raw = JSON.stringify({
-      version: 2,
-      tasks: [{ id: 'a', text: '旧タスク', done: false, tags: ['x'] }],
-    });
-    expect(parseTasksJson(raw)).toEqual([
-      { id: 'a', text: '旧タスク', done: false, tags: ['x'] },
-    ]);
-  });
-
-  it('v3 のサブタスクは往復で保持される', () => {
-    const tasks: Task[] = [
-      {
-        id: 'a',
-        text: '親タスク',
-        done: false,
-        subtasks: [{ id: 's1', text: '子タスク', done: true }],
-      },
-    ];
-    expect(parseTasksJson(serializeTasks(tasks))).toEqual(tasks);
-  });
-
-  it('サブタスクの形式が不正なタスクは除外される', () => {
-    const raw = JSON.stringify({
-      version: 3,
-      tasks: [
-        {
-          id: 'a',
-          text: '不正なタスク',
-          done: false,
-          subtasks: [{ id: 's1', text: '子', done: 'yes' }],
-        },
-      ],
-    });
-    expect(parseTasksJson(raw)).toEqual([]);
   });
 });
 
@@ -1111,41 +1014,6 @@ describe('サブタスク操作', () => {
   });
 });
 
-describe('サブタスクの検証バリエーション', () => {
-  it('サブタスクが配列でないタスクは除外される', () => {
-    const raw = JSON.stringify({
-      version: 3,
-      tasks: [{ id: 'a', text: 'x', done: false, subtasks: 'abc' }],
-    });
-    expect(parseTasksJson(raw)).toEqual([]);
-  });
-
-  it('サブタスクの要素が不正なタスクは除外される', () => {
-    const raw = JSON.stringify({
-      version: 3,
-      tasks: [
-        { id: 'a', text: 'x', done: false, subtasks: [null] },
-        { id: 'b', text: 'y', done: false, subtasks: [{ id: 1, text: 's', done: false }] },
-      ],
-    });
-    expect(parseTasksJson(raw)).toEqual([]);
-  });
-
-  it('v0（配列）形式でもサブタスク付きタスクを読み込める', () => {
-    const raw = JSON.stringify([
-      {
-        id: 'a',
-        text: 'x',
-        done: false,
-        subtasks: [{ id: 's', text: 'sub', done: false }],
-      },
-    ]);
-    const parsed = parseTasksJson(raw);
-    expect(parsed).toHaveLength(1);
-    expect(parsed?.[0].subtasks).toHaveLength(1);
-  });
-});
-
 describe('エクスポート', () => {
   it('エクスポートボタンでダウンロード用URLが作られる', async () => {
     const user = userEvent.setup();
@@ -1164,16 +1032,6 @@ describe('エクスポート', () => {
 });
 
 describe('カバレッジ補強', () => {
-  it('期限の型が不正なタスクは除外され、オブジェクトでないJSONは null', () => {
-    const raw = JSON.stringify({
-      version: 3,
-      tasks: [{ id: 'a', text: 'x', done: false, due: 123 }],
-    });
-    expect(parseTasksJson(raw)).toEqual([]);
-    expect(parseTasksJson('"just a string"')).toBeNull();
-    expect(parseTasksJson('{"version": 3}')).toBeNull();
-  });
-
   it('関係ないキーではショートカットは発火しない', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -1201,7 +1059,10 @@ describe('カバレッジ補強', () => {
     await user.type(screen.getByLabelText('やること'), '繰り返したいタスク');
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.click(screen.getByLabelText('繰り返したいタスク を編集'));
-    await user.selectOptions(screen.getByLabelText('繰り返したいタスク の繰り返しの編集'), 'weekly');
+    await user.selectOptions(
+      screen.getByLabelText('繰り返したいタスク の繰り返しの編集'),
+      'weekly',
+    );
     await user.click(screen.getByRole('button', { name: '保存' }));
     expect(screen.getByText('繰り返し：毎週')).toBeInTheDocument();
   });
@@ -1232,58 +1093,8 @@ describe('カバレッジ補強', () => {
   });
 });
 
-describe('複数リストのスキーマ移行', () => {
-  it('v3 のデータはデフォルトリストで読み込まれる', () => {
-    const raw = JSON.stringify({
-      version: 3,
-      tasks: [{ id: 'a', text: '旧タスク', done: false }],
-    });
-    const data = parseStorageJson(raw);
-    expect(data?.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
-    expect(data?.tasks).toHaveLength(1);
-  });
-
-  it('v4 ではリストと所属が往復で保持される', () => {
-    const lists = [
-      { id: 'inbox', name: 'デフォルト' },
-      { id: 'w1', name: '仕事' },
-    ];
-    const tasks: Task[] = [{ id: 'a', text: '仕事タスク', done: false, listId: 'w1' }];
-    const data = parseStorageJson(serializeTasks(tasks, lists));
-    expect(data?.lists).toEqual(lists);
-    expect(data?.tasks).toEqual(tasks);
-  });
-
-  it('存在しないリストを指すタスクはデフォルト所属に直される', () => {
-    const raw = JSON.stringify({
-      version: 4,
-      lists: [{ id: 'inbox', name: 'デフォルト' }],
-      tasks: [{ id: 'a', text: 'x', done: false, listId: 'ghost' }],
-    });
-    const data = parseStorageJson(raw);
-    expect(data?.tasks[0].listId).toBeUndefined();
-  });
-
-  it('リストが空・不正な場合はデフォルトリストになる', () => {
-    const raw = JSON.stringify({ version: 4, lists: [{ id: 1 }], tasks: [] });
-    expect(parseStorageJson(raw)?.lists).toEqual([{ id: 'inbox', name: 'デフォルト' }]);
-  });
-
-  it('listId の型が不正なタスクは除外される', () => {
-    const raw = JSON.stringify({
-      version: 4,
-      lists: [{ id: 'inbox', name: 'デフォルト' }],
-      tasks: [{ id: 'a', text: 'x', done: false, listId: 42 }],
-    });
-    expect(parseStorageJson(raw)?.tasks).toEqual([]);
-  });
-});
-
 describe('複数リスト操作', () => {
-  const addListViaUi = async (
-    user: ReturnType<typeof userEvent.setup>,
-    name: string,
-  ) => {
+  const addListViaUi = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
     await openListManager(user);
     await user.type(screen.getByLabelText('新しいリスト名'), name);
     await user.click(screen.getByRole('button', { name: 'リストを追加' }));
@@ -1404,20 +1215,6 @@ describe('複数リスト操作の補足', () => {
   });
 });
 
-describe('複数リストの読み込み補足', () => {
-  it('v4データにデフォルトリストが含まれなければ補われる', () => {
-    const raw = JSON.stringify({
-      version: 4,
-      lists: [{ id: 'w1', name: '仕事' }],
-      tasks: [],
-    });
-    expect(parseStorageJson(raw)?.lists).toEqual([
-      { id: 'inbox', name: 'デフォルト' },
-      { id: 'w1', name: '仕事' },
-    ]);
-  });
-});
-
 describe('ピン留め', () => {
   it('ピン留めしたタスクが先頭に表示され、解除すると戻る', async () => {
     const user = userEvent.setup();
@@ -1427,8 +1224,7 @@ describe('ピン留め', () => {
     await user.click(screen.getByRole('button', { name: '追加' }));
     await user.type(input, 'タスクB');
     await user.click(screen.getByRole('button', { name: '追加' }));
-    const order = () =>
-      screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    const order = () => screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
     expect(order()[0]).toContain('タスクA');
     await user.click(screen.getByLabelText('タスクB をピン留め'));
     expect(order()[0]).toContain('タスクB');

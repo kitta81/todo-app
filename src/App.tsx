@@ -18,305 +18,34 @@ import {
   Title,
 } from '@mantine/core';
 
-const PRIORITY_COLORS: Record<Priority, string> = {
-  high: 'red',
-  medium: 'yellow',
-  low: 'blue',
-};
-
-export type Priority = 'high' | 'medium' | 'low';
-
-export type Repeat = 'daily' | 'weekly' | 'monthly';
-
-export const REPEATS: { key: Repeat; label: string }[] = [
-  { key: 'daily', label: '毎日' },
-  { key: 'weekly', label: '毎週' },
-  { key: 'monthly', label: '毎月' },
-];
-
-function isRepeat(value: unknown): value is Repeat {
-  return value === 'daily' || value === 'weekly' || value === 'monthly';
-}
-
-// 繰り返しの次回期限を計算する（基準日がない場合は今日から）
-export function nextDueDate(base: string | undefined, repeat: Repeat, today: string): string {
-  const [y, m, d] = (base ?? today).split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  if (repeat === 'daily') date.setDate(date.getDate() + 1);
-  if (repeat === 'weekly') date.setDate(date.getDate() + 7);
-  if (repeat === 'monthly') date.setMonth(date.getMonth() + 1);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-export interface Subtask {
-  id: string;
-  text: string;
-  done: boolean;
-}
-
-export interface TaskList {
-  id: string;
-  name: string;
-}
-
-export const DEFAULT_LIST_ID = 'inbox';
-export const DEFAULT_LIST_NAME = 'デフォルト';
-
-export function defaultLists(): TaskList[] {
-  return [{ id: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME }];
-}
-
-export interface Task {
-  id: string;
-  text: string;
-  done: boolean;
-  due?: string;
-  priority?: Priority;
-  tags?: string[];
-  repeat?: Repeat;
-  subtasks?: Subtask[];
-  // 所属リスト。undefined はデフォルトリストを表す
-  listId?: string;
-  pinned?: boolean;
-}
-
-export const PRIORITIES: { key: Priority; label: string }[] = [
-  { key: 'high', label: '高' },
-  { key: 'medium', label: '中' },
-  { key: 'low', label: '低' },
-];
-
-function isPriority(value: unknown): value is Priority {
-  return value === 'high' || value === 'medium' || value === 'low';
-}
-
-function todayString(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-export type Filter = 'all' | 'active' | 'done';
-
-export type SortKey = 'manual' | 'due' | 'priority';
-
-const PRIORITY_ORDER: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
-
-export const STORAGE_KEY = 'todo-app-tasks';
-export const THEME_KEY = 'todo-app-theme';
-
-export type Theme = 'light' | 'dark';
-
-function loadTheme(): Theme {
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(THEME_KEY);
-  } catch {
-    // localStorage にアクセスできない環境では OS 設定に従う
-  }
-  if (saved === 'dark' || saved === 'light') return saved;
-  if (typeof window.matchMedia !== 'function') return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function isSubtask(value: unknown): value is Subtask {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return typeof v.id === 'string' && typeof v.text === 'string' && typeof v.done === 'boolean';
-}
-
-function isTask(value: unknown): value is Task {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  if (typeof v.id !== 'string' || typeof v.text !== 'string' || typeof v.done !== 'boolean') {
-    return false;
-  }
-  if (v.due !== undefined && typeof v.due !== 'string') return false;
-  if (v.priority !== undefined && !isPriority(v.priority)) return false;
-  if (
-    v.tags !== undefined &&
-    (!Array.isArray(v.tags) || v.tags.some((t) => typeof t !== 'string'))
-  ) {
-    return false;
-  }
-  if (v.repeat !== undefined && !isRepeat(v.repeat)) return false;
-  if (
-    v.subtasks !== undefined &&
-    (!Array.isArray(v.subtasks) || v.subtasks.some((s) => !isSubtask(s)))
-  ) {
-    return false;
-  }
-  if (v.listId !== undefined && typeof v.listId !== 'string') return false;
-  if (v.pinned !== undefined && typeof v.pinned !== 'boolean') return false;
-  return true;
-}
-
-function isList(value: unknown): value is TaskList {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return typeof v.id === 'string' && typeof v.name === 'string' && v.name.trim() !== '';
-}
-
-export const SCHEMA_VERSION = 4;
-
-export interface TaskStorage {
-  version: number;
-  tasks: Task[];
-  lists?: TaskList[];
-}
-
-export interface StorageData {
-  tasks: Task[];
-  lists: TaskList[];
-}
-
-// 保存データ・インポート共通のパース。形式が不正なら null を返す
-export function parseStorageJson(raw: string): StorageData | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      // バージョン0（旧形式）: 配列をそのまま検証して取り込む
-      return { tasks: (parsed as unknown[]).filter(isTask), lists: defaultLists() };
-    }
-    if (typeof parsed === 'object' && parsed !== null) {
-      const data = parsed as Partial<TaskStorage>;
-      if (Array.isArray(data.tasks)) {
-        const tasks = (data.tasks as unknown[]).filter(isTask);
-        if (data.version === SCHEMA_VERSION) {
-          const lists = Array.isArray(data.lists)
-            ? (data.lists as unknown[]).filter(isList)
-            : [];
-          // デフォルトリストは常に選択肢に残す（インポートデータに含まれない場合に補う）
-          const hasInbox = lists.some((l) => l.id === DEFAULT_LIST_ID);
-          const validLists = hasInbox ? lists : [...defaultLists(), ...lists];
-          // 存在しないリストを指すタスクはデフォルトリスト所属に直す
-          const normalized = tasks.map((t) =>
-            t.listId !== undefined && !validLists.some((l) => l.id === t.listId)
-              ? { ...t, listId: undefined }
-              : t,
-          );
-          return { tasks: normalized, lists: validLists };
-        }
-        // v1〜v3 → v4 の移行: リスト概念がなかったため全タスクをデフォルトリスト所属とする
-        if (data.version === 1 || data.version === 2 || data.version === 3) {
-          return { tasks, lists: defaultLists() };
-        }
-      }
-    }
-    // 未知の（未来の）バージョンは意味が保証できないため読み込まない
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function parseTasksJson(raw: string): Task[] | null {
-  const data = parseStorageJson(raw);
-  return data === null ? null : data.tasks;
-}
-
-// 保存データの読み込み。読めない場合は安全に空で開始する
-export function loadStorageData(): StorageData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { tasks: [], lists: defaultLists() };
-    return parseStorageJson(raw) ?? { tasks: [], lists: defaultLists() };
-  } catch {
-    return { tasks: [], lists: defaultLists() };
-  }
-}
-
-export function loadTasks(): Task[] {
-  return loadStorageData().tasks;
-}
-
-export function serializeTasks(tasks: Task[], lists: TaskList[] = defaultLists()): string {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
-  return JSON.stringify(data, null, 2);
-}
-
-export function parseTags(input: string): string[] {
-  return [
-    ...new Set(
-      input
-        .split(/[,、，]/)
-        .map((t) => t.trim())
-        .filter((t) => t !== ''),
-    ),
-  ];
-}
-
-// 検索の一致判定。大文字小文字を区別しない部分一致で、本文・タグ・サブタスクを対象にする
-export function matchesQuery(task: Task, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (q === '') return true;
-  if (task.text.toLowerCase().includes(q)) return true;
-  if ((task.tags ?? []).some((tag) => tag.toLowerCase().includes(q))) return true;
-  return (task.subtasks ?? []).some((s) => s.text.toLowerCase().includes(q));
-}
-
-export interface TagCount {
-  tag: string;
-  count: number;
-}
-
-export interface TaskStats {
-  total: number;
-  done: number;
-  active: number;
-  completionRate: number;
-  overdue: number;
-  dueToday: number;
-  dueTomorrow: number;
-  byPriority: Record<Priority, number>;
-  noPriority: number;
-  byTag: TagCount[];
-}
-
-// 統計表示用の集計。優先度とタグは未完了タスクのみを対象にする
-export function computeTaskStats(tasks: Task[], today: string, tomorrow: string): TaskStats {
-  const total = tasks.length;
-  const done = tasks.filter((t) => t.done).length;
-  const activeTasks = tasks.filter((t) => !t.done);
-  const byPriority: Record<Priority, number> = { high: 0, medium: 0, low: 0 };
-  let noPriority = 0;
-  let overdue = 0;
-  let dueToday = 0;
-  let dueTomorrow = 0;
-  const tagCounts = new Map<string, number>();
-  for (const t of activeTasks) {
-    if (t.priority) byPriority[t.priority] += 1;
-    else noPriority += 1;
-    if (t.due !== undefined && t.due < today) overdue += 1;
-    if (t.due === today) dueToday += 1;
-    if (t.due === tomorrow) dueTomorrow += 1;
-    for (const tag of t.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-  }
-  return {
-    total,
-    done,
-    active: activeTasks.length,
-    completionRate: total === 0 ? 0 : Math.round((done / total) * 100),
-    overdue,
-    dueToday,
-    dueTomorrow,
-    byPriority,
-    noPriority,
-    byTag: [...tagCounts.entries()]
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1)),
-  };
-}
-
-export function saveTasks(tasks: Task[], lists: TaskList[] = defaultLists()): void {
-  const data: TaskStorage = { version: SCHEMA_VERSION, tasks, lists };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-}
-
-export const ACTIVE_LIST_KEY = 'todo-app-active-list';
+import type { Filter, Priority, Repeat, SortKey, Task, TaskList, Theme } from './domain/types';
+import {
+  DEFAULT_LIST_ID,
+  DEFAULT_LIST_NAME,
+  PRIORITIES,
+  PRIORITY_COLORS,
+  REPEATS,
+} from './domain/types';
+import {
+  compareTasks,
+  computeTaskStats,
+  filterTasks,
+  isDueToday,
+  isDueTomorrow,
+  isOverdue,
+  nextDueDate,
+  parseTags,
+  todayString,
+} from './domain/logic';
+import {
+  ACTIVE_LIST_KEY,
+  THEME_KEY,
+  loadStorageData,
+  loadTheme,
+  parseStorageJson,
+  saveTasks,
+  serializeTasks,
+} from './domain/storage';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'すべて' },
@@ -589,10 +318,7 @@ export default function App() {
         t.id === taskId
           ? {
               ...t,
-              subtasks: [
-                ...(t.subtasks ?? []),
-                { id: crypto.randomUUID(), text, done: false },
-              ],
+              subtasks: [...(t.subtasks ?? []), { id: crypto.randomUUID(), text, done: false }],
             }
           : t,
       ),
@@ -620,9 +346,7 @@ export default function App() {
     setUndoSnapshot(null);
     setTasks((prev) =>
       prev.map((t) =>
-        t.id === taskId
-          ? { ...t, subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId) }
-          : t,
+        t.id === taskId ? { ...t, subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId) } : t,
       ),
     );
   };
@@ -666,44 +390,24 @@ export default function App() {
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
 
-  const isOverdue = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due < today;
-
-  const isDueToday = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due === today;
-
-  const isDueTomorrow = (task: Task): boolean =>
-    task.due !== undefined && !task.done && task.due === tomorrow;
-
-  // 「今日のタスク」: 期限切れを含む、今日以前が期限の未完了タスク
-  const isTodayTask = (task: Task): boolean =>
-    !task.done && task.due !== undefined && task.due <= today;
-
   const moveTask = (id: string, direction: -1 | 1) => {
     setUndoSnapshot(null);
     setTasks((prev) => {
-      const visibleIds = prev
-        .filter(inActiveList)
-        .filter((t) => !todayOnly || isTodayTask(t))
-        .filter((t) => {
-          if (filter === 'active') return !t.done;
-          if (filter === 'done') return t.done;
-          return true;
-        })
-        .filter((t) => matchesQuery(t, query))
-        .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
-        .map((t) => t.id);
+      const visibleIds = filterTasks(prev, {
+        activeListId,
+        todayOnly,
+        filter,
+        query,
+        tagFilter,
+        today,
+      }).map((t) => t.id);
       const visibleIndex = visibleIds.indexOf(id);
       const neighborId = visibleIds[visibleIndex + direction];
       if (visibleIndex < 0 || neighborId === undefined) return prev;
       const current = prev.find((t) => t.id === id);
       const neighbor = prev.find((t) => t.id === neighborId);
       // ピン留めの境界を越える移動は表示に反映されないため行わない
-      if (
-        !current ||
-        !neighbor ||
-        (current.pinned ?? false) !== (neighbor.pinned ?? false)
-      ) {
+      if (!current || !neighbor || (current.pinned ?? false) !== (neighbor.pinned ?? false)) {
         return prev;
       }
       const index = prev.findIndex((t) => t.id === id);
@@ -757,48 +461,25 @@ export default function App() {
     setActiveListId('all');
   };
 
-  const inActiveList = (t: Task): boolean =>
-    activeListId === 'all' || (t.listId ?? DEFAULT_LIST_ID) === activeListId;
-
   const listCount = (id: string): number =>
     tasks.filter((t) => (t.listId ?? DEFAULT_LIST_ID) === id).length;
 
   const allTags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
   const remaining = tasks.filter((t) => !t.done).length;
-  const overdueCount = tasks.filter(isOverdue).length;
-  const dueTodayCount = tasks.filter(isDueToday).length;
-  const dueTomorrowCount = tasks.filter(isDueTomorrow).length;
+  const overdueCount = tasks.filter((t) => isOverdue(t, today)).length;
+  const dueTodayCount = tasks.filter((t) => isDueToday(t, today)).length;
+  const dueTomorrowCount = tasks.filter((t) => isDueTomorrow(t, tomorrow)).length;
   const completedCount = tasks.length - remaining;
   // 統計はパネル表示中のみ計算する
   const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
-  const visibleTasks = tasks
-    .filter(inActiveList)
-    .filter((t) => !todayOnly || isTodayTask(t))
-    .filter((t) => {
-      if (filter === 'active') return !t.done;
-      if (filter === 'done') return t.done;
-      return true;
-    })
-    .filter((t) => matchesQuery(t, query))
-    .filter((t) => tagFilter === '' || (t.tags ?? []).includes(tagFilter))
-    .sort((a, b) => {
-      // ピン留めしたタスクは並び順によらず先頭側に表示する
-      const pinDiff = Number(b.pinned ?? false) - Number(a.pinned ?? false);
-      if (pinDiff !== 0) return pinDiff;
-      if (sort === 'manual') return 0;
-      if (sort === 'due') {
-        if (a.due === undefined && b.due === undefined) return 0;
-        if (a.due === undefined) return 1;
-        if (b.due === undefined) return -1;
-        return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
-      }
-      if (sort === 'priority') {
-        const pa = a.priority === undefined ? 3 : PRIORITY_ORDER[a.priority];
-        const pb = b.priority === undefined ? 3 : PRIORITY_ORDER[b.priority];
-        return pa - pb;
-      }
-      return 0;
-    });
+  const visibleTasks = filterTasks(tasks, {
+    activeListId,
+    todayOnly,
+    filter,
+    query,
+    tagFilter,
+    today,
+  }).sort((a, b) => compareTasks(a, b, sort));
 
   // 追加フォームの詳細項目に値が入っているか（折り畳み中でも分かるようにトグルへ表示する）
   const hasAddDetails = due !== '' || priority !== '' || repeat !== '' || tagsInput.trim() !== '';
@@ -1165,8 +846,8 @@ export default function App() {
                 {stats.dueTomorrow} 件
               </Text>
               <Text size="sm">
-                未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件
-                ・ 低 {stats.byPriority.low} 件 ・ なし {stats.noPriority} 件
+                未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件 ・
+                低 {stats.byPriority.low} 件 ・ なし {stats.noPriority} 件
               </Text>
               {stats.byTag.length > 0 && (
                 <Group gap="xs">
@@ -1407,10 +1088,20 @@ export default function App() {
                       {task.due && (
                         <Text
                           size="sm"
-                          c={isOverdue(task) ? 'red' : isDueToday(task) ? 'orange' : 'dimmed'}
+                          c={
+                            isOverdue(task, today)
+                              ? 'red'
+                              : isDueToday(task, today)
+                                ? 'orange'
+                                : 'dimmed'
+                          }
                         >
                           期限：{task.due}
-                          {isOverdue(task) ? '（期限切れ）' : isDueToday(task) ? '（今日）' : ''}
+                          {isOverdue(task, today)
+                            ? '（期限切れ）'
+                            : isDueToday(task, today)
+                              ? '（今日）'
+                              : ''}
                         </Text>
                       )}
                       {task.priority && (
