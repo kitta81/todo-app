@@ -670,6 +670,9 @@ describe('インポートの取り消し', () => {
     );
     await user.upload(screen.getByLabelText('インポート'), file);
     expect(await screen.findByText('取り込んだタスク')).toBeInTheDocument();
+    // Undo バーの文言はインポート用になる（「削除しました」にはならない）
+    expect(screen.getByText('インポートしました')).toBeInTheDocument();
+    expect(screen.queryByText('削除しました')).not.toBeInTheDocument();
     expect(screen.getByLabelText('リスト：仕事')).toBeInTheDocument();
     expect(screen.queryByLabelText('リスト：買い物')).not.toBeInTheDocument();
     // 元に戻すと、インポート前のタスクとリスト構成の両方に戻る

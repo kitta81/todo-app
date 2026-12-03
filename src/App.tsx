@@ -354,10 +354,13 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [manageLists, setManageLists] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // Undo 用のスナップショット。インポートも対象になるため、タスクとリストをセットで保持する
-  const [undoSnapshot, setUndoSnapshot] = useState<{ tasks: Task[]; lists: TaskList[] } | null>(
-    null,
-  );
+  // Undo 用のスナップショット。インポートも対象になるため、タスクとリストをセットで保持する。
+  // action は Undo バーの文言（削除しました／インポートしました）の出し分けに使う
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    tasks: Task[];
+    lists: TaskList[];
+    action: 'delete' | 'import';
+  } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([]);
   const [subInputs, setSubInputs] = useState<Record<string, string>>({});
@@ -411,7 +414,7 @@ export default function App() {
       return;
     }
     setImportError(null);
-    setUndoSnapshot({ tasks, lists });
+    setUndoSnapshot({ tasks, lists, action: 'import' });
     setTasks(imported.tasks);
     setLists(imported.lists);
     setActiveListId('all');
@@ -553,7 +556,7 @@ export default function App() {
   };
 
   const deleteTask = (id: string) => {
-    setUndoSnapshot({ tasks, lists });
+    setUndoSnapshot({ tasks, lists, action: 'delete' });
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
@@ -703,7 +706,7 @@ export default function App() {
   };
 
   const clearCompleted = () => {
-    setUndoSnapshot({ tasks, lists });
+    setUndoSnapshot({ tasks, lists, action: 'delete' });
     setTasks((prev) => prev.filter((t) => !t.done));
   };
 
@@ -1190,7 +1193,9 @@ export default function App() {
         {undoSnapshot !== null && (
           <Paper withBorder p="xs" radius="md" mb="md" role="alert">
             <Group justify="space-between">
-              <Text size="sm">削除しました</Text>
+              <Text size="sm">
+                {undoSnapshot.action === 'import' ? 'インポートしました' : '削除しました'}
+              </Text>
               <Button size="sm" variant="light" onClick={undoDelete}>
                 元に戻す
               </Button>
