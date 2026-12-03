@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import {
   ActionIcon,
   Button,
@@ -64,14 +63,8 @@ export default function App() {
   const [query, setQuery] = useState<string>('');
   const [sort, setSort] = useState<SortKey>('manual');
   const [theme, setTheme] = useState<Theme>(loadTheme);
-  const [input, setInput] = useState<string>('');
-  const [due, setDue] = useState<string>('');
-  const [priority, setPriority] = useState<Priority | ''>('');
-  const [tagsInput, setTagsInput] = useState<string>('');
-  const [repeat, setRepeat] = useState<Repeat | ''>('');
   const [tagFilter, setTagFilter] = useState<string>('');
   const [showStats, setShowStats] = useState(false);
-  const [showAddDetails, setShowAddDetails] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [manageLists, setManageLists] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -131,18 +124,6 @@ export default function App() {
       // テーマの保存に失敗しても表示は切り替える
     }
   }, [theme]);
-
-  const handleAddTask = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (addTask({ text: input, due, priority, tagsInput, repeat })) {
-      setInput('');
-      setDue('');
-      setPriority('');
-      setTagsInput('');
-      setRepeat('');
-      inputRef.current?.focus();
-    }
-  };
 
   const toggleSubtasksOpen = (id: string) => {
     setExpandedSubtasks((prev) =>
@@ -239,9 +220,6 @@ export default function App() {
     today,
   }).sort((a, b) => compareTasks(a, b, sort));
 
-  // 追加フォームの詳細項目に値が入っているか（折り畳み中でも分かるようにトグルへ表示する）
-  const hasAddDetails = due !== '' || priority !== '' || repeat !== '' || tagsInput.trim() !== '';
-
   return (
     <MantineProvider forceColorScheme={theme}>
       <Container component="main" size="sm" py={{ base: 'md', sm: 'xl' }}>
@@ -292,23 +270,7 @@ export default function App() {
             </Stack>
           </Paper>
         )}
-        <TaskForm
-          inputRef={inputRef}
-          input={input}
-          onInputChange={setInput}
-          due={due}
-          onDueChange={setDue}
-          priority={priority}
-          onPriorityChange={setPriority}
-          repeat={repeat}
-          onRepeatChange={setRepeat}
-          tagsInput={tagsInput}
-          onTagsInputChange={setTagsInput}
-          showDetails={showAddDetails}
-          onToggleDetails={() => setShowAddDetails((prev) => !prev)}
-          hasDetails={hasAddDetails}
-          onSubmit={handleAddTask}
-        />
+        <TaskForm inputRef={inputRef} onAddTask={addTask} />
         <ListManager
           lists={lists}
           totalCount={tasks.length}
