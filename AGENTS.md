@@ -61,6 +61,7 @@
 
 - `src/` 直下に置くのはエントリポイント（`main.tsx`、`App.tsx`）とテスト補助のみ。それ以外のファイルは役割ごとのフォルダに置く
 - 型定義・純粋な計算・永続化は `src/domain/`（型は `types.ts`、計算は `logic.ts`、永続化は `storage.ts`）
+- 外部サービスへの接続基盤（API クライアント等）は `src/lib/`
 - 状態管理のカスタムフックは `src/hooks/`
 - 画面部品（コンポーネント）は `src/components/`
 - テストは対象モジュールの隣に同居させる（例: `src/domain/logic.test.ts`）
