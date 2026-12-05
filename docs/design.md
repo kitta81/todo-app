@@ -77,6 +77,7 @@
 | Deploy（`deploy.yml`） | main への push | ビルドし、gh-pages ブランチへ配信する（`pr-preview` は保持） |
 | Release Please（`release-please.yml`） | main への push | リリース PR の作成・更新 |
 | Metrics（`metrics.yml`） | main への push | テスト数とカバレッジを計測し、metrics ブランチの履歴へ追記する（下記「テスト・カバレッジ履歴」参照） |
+| Uptime（`uptime.yml`） | 30分間隔（schedule）・手動 | 公開サイト3つの死活監視。ダウン検知で Issue を自動作成し、復旧で自動クローズする（下記「死活監視」参照） |
 
 - CI の Node バージョンは 22
 - 依存パッケージの更新は Dependabot が自動で PR を作る
@@ -90,6 +91,17 @@
 - Metrics ワークフローが main への push のたびに `scripts/metrics/record.mjs` を実行し、カバレッジ付きテストの結果からエントリを生成して追記する。追記ロジック（既存履歴の読み込み・重複 sha のスキップ・追記）は `scripts/metrics/history.mjs` の純粋関数に切り出し、単体テストで検証する
 - metrics ブランチへの push は `GITHUB_TOKEN`（ワークフローに `contents: write` を明示）で行う。main のブランチ保護には触れない。トリガーは main への push のみに限定し、metrics ブランチへの push では発火しないため再帰しない
 - テストが失敗したコミットは履歴に残さず、ワークフローを失敗として終了する（main の異常に気づけるようにするため）
+
+### 死活監視（uptime）
+
+公開サイトが落ちたことに気づけるよう、GitHub Actions の定期実行で死活監視する。当初は UptimeRobot を想定していたが、サインアップ時の人間確認（Cloudflare Turnstile）が自動化環境・ユーザー引き継ぎのいずれでも通らなかったため、GitHub Actions 方式に切り替えた（経緯は Issue #64 のコメントに記録）。
+
+- 監視対象は公開サイト3つ: TODOアプリ本体（https://kitta81.github.io/todo-app/）、muse-showcase、todo-dev-dashboard
+- Uptime ワークフローが30分間隔（`*/30 * * * *`）と手動実行（workflow_dispatch）で `scripts/uptime/run.mjs` を実行し、各サイトを curl で確認する。HTTP 200 のみを正常とし、200 以外または15秒のタイムアウトをダウンと判定する
+- ダウン時: そのサイト用の open な Issue（ラベル `uptime`、タイトルにサイトの URL を含む形式で照合）が無ければ新規作成する。既にあれば何もしない（重複を作らない）
+- 復旧時: そのサイト用の open な Issue があれば、復旧コメントを付けてクローズする
+- 判定と Issue の要否決定は `scripts/uptime/check.mjs` の純粋関数に切り出し、単体テストで検証する。Issue の読み書きは `GITHUB_TOKEN`（ワークフローに `issues: write` を明示）で行う
+- 制約: GitHub の schedule は混雑時に数分遅れたり、まれにスキップされることがある。通知は Issue 経由のメールになる
 
 ### リリース
 
