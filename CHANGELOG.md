@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.8.0...todo-app-v0.9.0) (2026-12-05)
+
+
+### 新機能
+
+* 死活監視ワークフロー（uptime）を追加する ([8efdb91](https://github.com/kitta81/todo-app/commit/8efdb9165270d5c92e62ae59e542b431a6a69af3))
+* 死活監視を導入する（GitHub Actions方式） ([e7d5bb2](https://github.com/kitta81/todo-app/commit/e7d5bb202620109dfbc75e96de9e7de2f16e1048))
+
+
+### 修正
+
+* レビュー指摘への対応（run.mjs のエラーハンドリング） ([56c060e](https://github.com/kitta81/todo-app/commit/56c060e6443f2991699c14e9eba8e81b5a900f56))
+
 ## [0.8.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.7.0...todo-app-v0.8.0) (2026-12-05)
 
 
