@@ -1,0 +1,34 @@
+name: Uptime
+
+# 公開サイト3つの死活監視。30分ごとに各サイトを確認し、ダウンを検知したら
+# ラベル uptime の Issue を自動作成、復旧したらコメントを付けてクローズする。
+# 判定ロジックは scripts/uptime/check.mjs の純粋関数（単体テストあり）。
+on:
+schedule:
+- cron: '*/30 * * * *'
+workflow_dispatch:
+# PR のマージ前に手動実行相当の確認を行うため、
+# 検証完了後に別コミットで削除する。
+push:
+branches: [feat/uptime-monitoring]
+
+permissions:
+issues: write
+
+# 実行が重なった場合は直列に処理する（Issue の二重作成を防ぐ）
+concurrency:
+group: uptime
+cancel-in-progress: false
+
+jobs:
+check:
+runs-on: ubuntu-latest
+steps:
+- uses: actions/checkout@v7
+- uses: actions/setup-node@v7
+with:
+node-version: 22
+- name: サイトを確認して Issue を作成・クローズする
+env:
+GH_TOKEN: ${{ secrets.GITHUB_TOKEN}}
+run: node scripts/uptime/run.mjs
