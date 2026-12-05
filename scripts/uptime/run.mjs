@@ -38,6 +38,10 @@ function checkSite(site) {
     ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', String(TIMEOUT_SECONDS), site.url],
     { encoding: 'utf8' },
   );
+  if (run.error) {
+    // curl 自体が起動できなかった場合（コマンド不在など）。status は null になる
+    return { status: null, error: run.error.message };
+  }
   if (run.status === 0) {
     return { status: Number(run.stdout.trim()), error: null };
   }
@@ -47,10 +51,20 @@ function checkSite(site) {
 
 const checkedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-// ラベル uptime が付いた open Issue を取得する（PR は除外する）
-const openIssues = (await api('/issues?state=open&labels=uptime&per_page=100')).filter(
-  (issue) => !issue.pull_request,
-);
+// ラベル uptime が付いた open Issue を取得する（PR は除外する）。
+// 取得に失敗した場合は、その状態で Issue を作ると二重作成になりかねないため、
+// ログを残して異常終了する（次回の実行で再試行される）。
+let openIssues;
+try {
+  const fetched = await api('/issues?state=open&labels=uptime&per_page=100');
+  if (!Array.isArray(fetched)) {
+    throw new Error('unexpected response for open issues');
+  }
+  openIssues = fetched.filter((issue) => !issue.pull_request);
+} catch (error) {
+  console.error(`failed to fetch open issues: ${error.message}`);
+  process.exit(1);
+}
 
 let failed = false;
 for (const site of SITES) {
