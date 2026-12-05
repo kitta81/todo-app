@@ -20,10 +20,13 @@ jobs:
       - run: npm ci
       # Supabase の接続情報は本番デプロイにだけ渡す（PRプレビューには渡さない。design.md §7.6）。
       # 公開キー（anon key）は公開前提の値のため、リポジトリ変数（vars）で管理する
+      # Sentry の DSN も本番デプロイにだけ渡す（PRプレビューには渡さない。design.md §8）。
+      # DSN は送信専用のキーでバンドルに埋め込まれる前提の値だが、シークレットで管理する
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
       - name: Publish to gh-pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:

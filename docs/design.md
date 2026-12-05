@@ -19,6 +19,7 @@
 | `src/domain/logic.ts` | `computeTaskStats` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
 | `src/domain/sync.ts` | `resolveInitialSync` / `isPristine` | 初回ログイン時の同期方針（アップロード／取り込み／競合確認）の判定 |
 | `src/lib/supabase.ts` | `isSupabaseConfigured` / `loadSupabaseClient` | Supabase への接続基盤。環境変数による有効化、supabase-js の動的 import、アプリ向けの最小インターフェース（`SupabaseClientLike`）への変換 |
+| `src/lib/sentry.ts` | `isSentryConfigured` / `buildSentryOptions` / `initSentry` | Sentry への接続基盤。環境変数（DSN）による有効化、@sentry/react の動的 import と初期化（[8. エラー監視](#8-エラー監視sentry) 参照） |
 | `src/hooks/useTasks.ts` | `useTasks` | タスク・リスト・選択中リスト・Undo スナップショットの状態管理、localStorage への保存、タスクとリストへの操作（追加・完了・編集・並び替え・インポート/エクスポート等）。同期用の `adoptData`（取り込み）と `resetToGuest`（ログアウト時の初期化）も持つ |
 | `src/hooks/useAuth.ts` | `useAuth` | 認証状態（ユーザー・読み込み中）の管理と、サインイン/アウトの委譲。未設定時は無効 |
 | `src/hooks/useCloudSync.ts` | `useCloudSync` | ログイン時のクラウド同期。初回同期（アップロード／取り込み／競合の保持）と、ログイン中のデバウンス保存を担う |
@@ -177,3 +178,19 @@
 - **Supabase アカウントの作成（オーナー作業）が実接続の前提**である。プロジェクト作成後、接続情報（プロジェクト URL と公開キー）をリポジトリ変数 `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` に設定すると、本番デプロイでログイン機能が有効になる（deploy.yml 経由）。あわせて Supabase 側で Google ログインの有効化と、マイグレーション（`supabase/migrations/`）の適用が必要
 - 実プロジェクトでのログイン・同期の動作確認は、接続情報の設定後に別途行う
 - 本件の管理は Issue #63 で行う
+
+## 8. エラー監視（Sentry）
+
+この節は、Issue #50 で導入したエラー監視（Sentry）の設計を記録するもの。プロジェクトはオーナーが作成済み（組織 orbit0801、プロジェクト todo-app、React、無料プラン）。
+
+### 8.1 有効化と接続
+
+- 有効化は環境変数 `VITE_SENTRY_DSN` で切り替える。設定されている場合のみ、`src/lib/sentry.ts` の `initSentry` が `@sentry/react` を動的 import して初期化する。未設定の場合は SDK 自体を読み込まない（Supabase 連携と同じパターン）
+- 初期化はエントリポイント（`src/main.tsx`）から起動直後に行う。初期化に失敗してもアプリの起動は妨げない（失敗時は監視なしで継続し、次回呼び出しで再試行できるようキャッシュを破棄する）
+- DSN は GitHub の Actions シークレット `VITE_SENTRY_DSN` に登録し、本番デプロイ（deploy.yml）でのみビルドに渡す。PR プレビューには渡さないため、プレビューでは監視は無効になる（§7.6 と同じ考え方）。DSN は送信専用のキーで、バンドルに埋め込まれる前提の値である
+
+### 8.2 捕捉範囲とリリース紐づけ
+
+- 捕捉範囲はエラーのみとする。`tracesSampleRate` は 0 とし、パフォーマンス計測（トレース）は行わない。セッションリプレイも有効化しない
+- `release` には package.json の `version` を渡し、エラーをリリースバージョンと紐づける（release-please がバージョンを管理するため、リリースごとに自動で切り替わる）
+- 初期化オプションの組み立ては純粋関数 `buildSentryOptions` に切り出し、単体テストで検証する
