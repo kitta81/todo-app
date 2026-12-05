@@ -41,7 +41,7 @@ describe('Sentry 初期化基盤', () => {
 
   it('初期化オプションにセッションリプレイの設定は含まれない', async () => {
     const mod = await import('./sentry');
-    const options = mod.buildSentryOptions(TEST_DSN) as Record<string, unknown>;
+    const options = mod.buildSentryOptions(TEST_DSN) as unknown as Record<string, unknown>;
     expect(options.replaysSessionSampleRate).toBeUndefined();
     expect(options.replaysOnErrorSampleRate).toBeUndefined();
   });
