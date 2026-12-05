@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.7.0...todo-app-v0.8.0) (2026-12-05)
+
+
+### 新機能
+
+* Sentry でエラー監視を入れる ([f01673a](https://github.com/kitta81/todo-app/commit/f01673ae51c10d390b056effda34114ece09d01d))
+* Sentryでエラー監視を導入する ([c95b700](https://github.com/kitta81/todo-app/commit/c95b7003e8361065bfa80a40bb772f130042fed8))
+
 ## [0.7.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.6.0...todo-app-v0.7.0) (2026-12-03)
 
 
