@@ -7,10 +7,6 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
-  # マージ前検証用の一時トリガー: PR のマージ前に実行確認を行うため、
-  # 検証完了後に別コミットで削除する。
-  push:
-    branches: [feat/uptime-monitoring]
 
 permissions:
   issues: write
