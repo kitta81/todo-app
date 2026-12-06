@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1](https://github.com/kitta81/todo-app/compare/todo-app-v0.10.0...todo-app-v0.10.1) (2026-12-06)
+
+
+### 修正
+
+* tsdk の指定先を @typescript/old/lib に変更し、design.md の記述を実態に合わせる ([d2eb1b0](https://github.com/kitta81/todo-app/commit/d2eb1b0e71d356403579e36739593b6df64fa59c))
+* tsdk の指定先を @typescript/old/lib に変更する ([6b4870f](https://github.com/kitta81/todo-app/commit/6b4870f9d55b7b989bbb2512a30c683c11a08a64))
+
 ## [0.10.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.9.0...todo-app-v0.10.0) (2026-12-06)
 
 
