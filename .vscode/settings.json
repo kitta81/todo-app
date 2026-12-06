@@ -7,5 +7,6 @@
   "files.eol": "\n",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
+  "[markdown]": { "files.trimTrailingWhitespace": false },
   "typescript.tsdk": "node_modules/typescript/lib"
 }
