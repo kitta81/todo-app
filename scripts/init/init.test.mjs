@@ -9,6 +9,9 @@ describe('planReplacements', () => {
     expect(byPath.get('package.json')).toEqual([
       { from: '"name": "todo-app"', to: '"name": "memo-app"' },
     ]);
+    expect(byPath.get('package-lock.json')).toEqual([
+      { from: '"name": "todo-app"', to: '"name": "memo-app"' },
+    ]);
     expect(byPath.get('index.html')).toEqual([{ from: 'TODOアプリ', to: 'メモアプリ' }]);
     expect(byPath.get('README.md')).toEqual([{ from: 'TODOアプリ', to: 'メモアプリ' }]);
     expect(byPath.get('release-please-config.json')).toEqual([

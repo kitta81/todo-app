@@ -22,7 +22,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
 
 - `--dry-run` を付けると、書き込まずに置換箇所数だけ確認できる
 - 置換対象は次のファイルのみ。それ以外はチェックリストで差し替える
-  - `package.json` の `name`
+  - `package.json` の `name` と、`package-lock.json` の `name`（package.json と揃えるため）
   - `index.html` のタイトルと説明文中の表示名
   - `README.md` の表示名
   - `release-please-config.json` の `package-name`

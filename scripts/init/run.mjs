@@ -39,6 +39,9 @@ if (typeof appName !== 'string' || typeof displayName !== 'string') {
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const plan = planReplacements({ appName, displayName });
 
+// まず全ファイル分の置換を計算し、対象が見つからないファイルが1つでもあれば
+// 書き込まずに中断する（中途半端に初期化された状態を作らないため）。
+const results = [];
 let hasMissing = false;
 for (const target of plan) {
   const filePath = join(repoRoot, target.path);
@@ -50,6 +53,17 @@ for (const target of plan) {
       console.error(`警告: ${target.path} に置換対象が見つかりません: ${from}`);
     }
   }
+  results.push({ target, filePath, result });
+}
+
+if (hasMissing) {
+  console.error(
+    '置換対象が見つからないファイルがあるため、処理を中断しました。ファイルは変更されていません。リポジトリの現行内容と合っているか確認してください。',
+  );
+  process.exit(1);
+}
+
+for (const { target, filePath, result } of results) {
   if (result.replacedCount > 0 && !dryRun) {
     writeFileSync(filePath, result.content);
   }
@@ -60,9 +74,3 @@ for (const target of plan) {
 
 console.log('');
 console.log('残りの差し替えは docs/template.md のチェックリストに従って行ってください。');
-if (hasMissing) {
-  console.error(
-    '置換対象が見つからないファイルがありました。リポジトリの現行内容と合っているか確認してください。',
-  );
-  process.exit(1);
-}

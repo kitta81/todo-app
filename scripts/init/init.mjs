@@ -25,6 +25,12 @@ export function planReplacements({ appName, displayName }) {
       replacements: [{ from: '"name": "todo-app"', to: `"name": "${appName}"` }],
     },
     {
+      // package-lock.json の name（トップレベルと packages[""] の2箇所）も
+      // package.json と揃えないと npm ci の整合性チェックで失敗するため、同時に置換する
+      path: 'package-lock.json',
+      replacements: [{ from: '"name": "todo-app"', to: `"name": "${appName}"` }],
+    },
+    {
       path: 'index.html',
       replacements: [{ from: 'TODOアプリ', to: displayName }],
     },
