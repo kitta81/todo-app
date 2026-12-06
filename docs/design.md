@@ -114,6 +114,9 @@
 - PR には Gemini Code Assist による自動レビューが付く。レビューの観点は `.gemini/styleguide.md` に定義し、仕様・設計との不整合も指摘対象に含める
 - AI レビューの指摘は鵜呑みにせず、証拠（CI 結果・ローカル実行・公式情報）で正しさを判断してから対応する。対応手順は [docs/skills/review-response.md](skills/review-response.md) 参照
 - 開発ハーネス（AGENTS.md と docs/skills/ の手順書群）が、人間とエージェント共通の作業ルールである。各タスクの完了時には振り返りを行い、学びをハーネスへ還元する（[docs/skills/retrospective.md](skills/retrospective.md)）
+- AGENTS.md はテンプレート利用に備え、各節を汎用／固有に分類している（AGENTS.md の「テンプレートとしての構成」）。新しいアプリでは固有部分だけを差し替える
+- 他の AI ツール向けの入口として `CLAUDE.md` と `.cursor/rules/agents.mdc` を置くが、内容は AGENTS.md と docs/skills/ への案内のみとし、ルールの二重管理を避ける
+- Issue と PR の型は `.github/ISSUE_TEMPLATE/` と `.github/pull_request_template.md` に置く。Issue には受け入れ条件の欄を必須として含め、PR には変更概要・テスト結果・振り返りの欄を用意して、記録の形式を揃える
 
 ## 7. バックエンド設計
 
