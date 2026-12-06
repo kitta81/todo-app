@@ -12,8 +12,8 @@
 - GitHub の「Use this template」→「Create a new repository」から、新しいアプリ名でリポジトリを作成する
 - ブランチ保護、release-please 用 GitHub App のインストール、Gemini Code Assist の有効化など、リポジトリ設定はテンプレートに含まれないため、新リポジトリ側で再度設定する（このリポジトリの設定を正とする）。個別の注意点は次のとおり
   - **ブランチ保護**: このリポジトリと同じルールを設定する。設定時に「Require approvals」が既定で有効になることがあるが、PR 作成者本人がマージする運用では自分の PR をマージできなくなるため、外しておく（reading-log で実際に発生した）
-  - **release-please 用 GitHub App（kitta81-release-please）**: インストール対象に新しいリポジトリを追加する。あわせてシークレット `APP_ID` / `APP_PRIVATE_KEY` の登録が必要だが、これはリポジトリのオーナーが手元の鍵ファイルで登録する手作業ステップで、自動化できない。未登録の間は Release Please ワークフローが失敗し続ける
-  - **Gemini Code Assist**: GitHub App のインストール対象に追加するだけでは不十分で、Google Cloud の Developer Connect（プロジェクト Nature Remo、接続 gemini-code-assist-github）に新しいリポジトリへのリンクを別途作成する必要がある。リンクがないと PR にレビューが付かない
+  - **release-please 用 GitHub App（kitta81-release-please）**: インストール対象に新しいリポジトリを追加する。あわせてシークレット `APP_ID` / `APP_PRIVATE_KEY` の登録が必要だが、これはリポジトリのオーナーが手元の鍵ファイル（PEM形式）の中身をコピーして GitHub のシークレットに登録する手作業ステップで、自動化できない。未登録の間は Release Please ワークフローが失敗し続ける
+  - **Gemini Code Assist**: GitHub App のインストール対象に追加するだけでは不十分で、Google Cloud の Developer Connect（プロジェクト Nature Remo、接続 gemini-code-assist-github）に新しいリポジトリへのリンクを別途作成する必要がある（リンク作成は Google Cloud プロジェクトの管理者が行う）。リンクがないと PR にレビューが付かない
 
 ### 2. 初期化スクリプトを実行する
 
