@@ -12,6 +12,7 @@
 
 - `npm run dev` — 開発サーバー
 - `npm run typecheck` — 型チェック
-- `npm test` / `npm run test:coverage` — 単体テスト（カバレッジのゲート判定は終了コードで行い、パイプしない）
+- `npm test` — 単体テスト
+- `npm run test:coverage` — カバレッジ付きテスト（ゲート判定は終了コードで行い、パイプしない）
 - `npm run lint` — ESLint
 - `npm run build` — ビルド
