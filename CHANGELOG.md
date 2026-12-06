@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.9.0...todo-app-v0.10.0) (2026-12-06)
+
+
+### 新機能
+
+* テンプレート初期化スクリプトと利用ガイドを追加 ([953164d](https://github.com/kitta81/todo-app/commit/953164d3ee60b2f5c0311a406cf3b3b67dbf3027))
+* テンプレート化の仕組みを整える（利用ガイドと初期化スクリプト） ([f61e5de](https://github.com/kitta81/todo-app/commit/f61e5de8d37fe1ca538b4163b5ab5f90d6b0c298))
+
+
+### 修正
+
+* レビュー指摘への対応（CLAUDE.md のコマンド一覧を AGENTS.md と同じ表記に分割） ([c41dd72](https://github.com/kitta81/todo-app/commit/c41dd72f82063a43da970344a493f6625d077f29))
+* レビュー指摘への対応（Markdown の行末空白設定、EditorConfig 拡張の追加） ([e3e7541](https://github.com/kitta81/todo-app/commit/e3e75415556fa6ddfd1e99aad7c49d44b72bd1c7))
+* レビュー指摘への対応（package-lock.json の name 同期、書き込み前の全件検証） ([f4aa592](https://github.com/kitta81/todo-app/commit/f4aa592a99366668d8a8505a1360b9bea32f5c3e))
+
 ## [0.9.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.8.0...todo-app-v0.9.0) (2026-12-05)
 
 
