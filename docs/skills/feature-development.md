@@ -66,3 +66,4 @@ TODOアプリに機能を追加・変更するときの手順書。ルール本�
 - Mantine v9 の Collapse は `expanded` プロパティで開閉する（旧バージョンの `in` は使えない）。デフォルトでは中身をマウントしたまま隠すため、テストで閉じた状態を確認するときは「存在しないこと」ではなく可視性（`toBeVisible`）で判定する
 - Collapse の開閉トランジション（`transitionDuration` の既定値）は jsdom 上のテストを不安定にする（単体では通るがフルスイートで失敗する等）。アニメーションが要らない箇所では `transitionDuration={0}` を指定する
 - Mantine の Menu ドロップダウンはクリック後に非同期でマウントされる。テストでは `getByRole('menuitem', ...)` ではなく `findByRole('menuitem', ...)` で表示を待ってから操作する
+- E2E（Playwright）のセレクタは曖昧さを避ける。`getByRole` / `getByLabel` の名前指定は既定で部分一致（大文字小文字も区別しない）ため、対象が一意になるよう `exact: true` を付ける。同名のラベルやボタンがフォームと絞り込みなどに重複する場合は、ランドマークやグループ（radiogroup 等）の中にスコープしてから探す（reading-log の E2E で、セレクタの曖昧さによる CI 失敗が実際に発生した）

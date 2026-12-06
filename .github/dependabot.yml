@@ -9,6 +9,17 @@ updates:
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
     groups:
+      # @vitejs/plugin-react は peer として対応する vite のメジャーを要求するため、
+      # vite と plugin-react は同時更新が必須。同時更新が必要な組み合わせは
+      # 個別 PR では CI が通らないので、まとめて1つの PR にする
+      vite-stack:
+        patterns:
+          - "vite"
+          - "@vitejs/plugin-react"
+        update-types:
+          - major
+          - minor
+          - patch
       minor-and-patch:
         patterns:
           - "*"
