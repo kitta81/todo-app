@@ -26,11 +26,14 @@ updates:
         update-types:
           - minor
           - patch
-    ignore:
-      # typescript-eslint が TS 7 系に未対応のため、typescript のメジャー更新は当面停止する
-      # （対応状況: https://github.com/typescript-eslint/typescript-eslint/issues/10940）
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
+    # TypeScript はサイドバイサイド構成にしている（design.md「TypeScript のサイドバイサイド構成」参照）:
+    #   - パッケージ名 `typescript` の実体は互換パッケージ @typescript/typescript6
+    #     （TS 6 のコンパイラ API を提供し、typescript-eslint が使う）
+    #   - TS 7 本体は `@typescript/native`（npm:typescript@^7）の alias で入れ、`tsc` を提供する
+    # そのため typescript のメジャー更新 ignore は不要になった（`typescript` の名前で来る更新は
+    # 互換パッケージの 6 系の範囲内であり、7 系の更新は @typescript/native 側に来る）。
+    # typescript-eslint が TS 7.1 以降の API に対応した時点で、alias を外して通常の
+    # typescript@^7 に戻すこと（対応状況: https://github.com/typescript-eslint/typescript-eslint/issues/10940）
   - package-ecosystem: github-actions
     directory: /
     schedule:

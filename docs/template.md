@@ -71,7 +71,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
 
 - Dependabot は新規リポジトリで有効化した直後に初回スキャンが走り、未適用の更新が一斉に PR 化される（reading-log では10件）。まとめて捌く前提でいること
 - vite と @vitejs/plugin-react は dependabot.yml の `vite-stack` グループでまとめて更新する（plugin-react が peer として対応する vite のメジャーを要求し、同時更新が必須なため）。このグループは外さない
-- typescript のメジャー更新は dependabot.yml で ignore している。typescript-eslint が新しい TypeScript メジャーに対応するまでの一時措置であり、対応したら ignore を外す（理由と対応追跡へのリンクは dependabot.yml のコメント参照）
+- TypeScript はサイドバイサイド構成（`typescript` の実体は互換パッケージ @typescript/typescript6、TS 7 本体は @typescript/native の alias）にしている。typescript-eslint が TS 7.1 以降の API に対応したら alias を外して通常の typescript@^7 に戻す。Dependabot の ignore は不要（経緯と判定条件は design.md「TypeScript のサイドバイサイド構成」と dependabot.yml のコメント参照）。テンプレートから作る新しいアプリにもこの構成がそのまま引き継がれる
 
 #### 文書
 

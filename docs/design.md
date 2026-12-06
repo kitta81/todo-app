@@ -82,6 +82,16 @@
 - CI の Node バージョンは `.node-version` で固定し、各ワークフローは `node-version-file` でそれを参照する（正は `.node-version` の 22）
 - 依存パッケージの更新は Dependabot が自動で PR を作る
 
+### TypeScript のサイドバイサイド構成
+
+TypeScript 7.0 にはコンパイラ API が無く（API は 7.1 で新設予定）、typescript-eslint が TS 7 系に未対応のため、通常の `typescript@^7` への更新では Lint が動かなくなる。そこで Microsoft 公式の回避策であるサイドバイサイド構成を採る。
+
+- パッケージ名 `typescript` には互換パッケージ `@typescript/typescript6` を npm alias で入れる（`"typescript": "npm:@typescript/typescript6@^6.0.0"`）。typescript-eslint などコンパイラ API を使うツールは TS 6 の API を受け取る
+- TypeScript 7 本体は `"@typescript/native": "npm:typescript@^7.0.2"` の alias で入れ、そちらが `tsc` バイナリを提供する（互換パッケージのバイナリは `tsc6` で競合しない）。`npm run typecheck` は TS 7 で動く
+- Lint の構成（ESLint + typescript-eslint）は一切変えていない。暫定策は package.json の2行に閉じており、typescript-eslint が TS 7.1 以降の API に対応した時点で、alias を外して通常の `typescript@^7` に戻す（判定条件は typescript-eslint/typescript-eslint#10940 のクローズ＝対応リリースの公開）
+- エディタ（VS Code）の TypeScript は TS 6 の言語サービスのままにする。これは意図した役割分担で、`.vscode/settings.json` の `typescript.tsdk` は `node_modules/typescript/lib`（互換パッケージ）を指している。TS 7.0 にはエディタ向けの言語サービス（tsdk として使える `lib/typescript.js`）が無く、`@typescript/native` 側を tsdk に指定するとエディタの TS サポート自体が動かなくなるため、tsdk は切り替えない。型エラーの正は `npm run typecheck`（TS 7）とし、CI でも同じコマンドで検証する。TS 7 の言語サーバーは公式の Native Preview 拡張が別途提供しているが、必須ではないため導入していない
+- Dependabot の扱い: ロックファイルには実パッケージ名（`typescript` の実体は `@typescript/typescript6`、`@typescript/native` の実体は `typescript` 7.0.2）で記録されるため対象として認識できる形式にはなっているが、実際に更新 PR が作られるかは次回の週次実行での確認待ち。作られない場合は手動でバージョンを追う
+
 ### テスト・カバレッジ履歴（metrics）
 
 開発ダッシュボード（kitta81/todo-dev-dashboard）がテスト数とカバレッジの時系列グラフを描けるよう、計測結果を履歴として蓄積する仕組み。
