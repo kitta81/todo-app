@@ -79,7 +79,7 @@
 | Metrics（`metrics.yml`） | main への push | テスト数とカバレッジを計測し、metrics ブランチの履歴へ追記する（下記「テスト・カバレッジ履歴」参照） |
 | Uptime（`uptime.yml`） | 30分間隔（schedule）・手動 | 公開サイト3つの死活監視。ダウン検知で Issue を自動作成し、復旧で自動クローズする（下記「死活監視」参照） |
 
-- CI の Node バージョンは 22
+- CI の Node バージョンは `.node-version` で固定し、各ワークフローは `node-version-file` でそれを参照する（正は `.node-version` の 22）
 - 依存パッケージの更新は Dependabot が自動で PR を作る
 
 ### テスト・カバレッジ履歴（metrics）
