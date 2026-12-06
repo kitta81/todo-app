@@ -10,7 +10,10 @@
 
 - このリポジトリを Template Repository として使うには、GitHub の Settings → General → 「Template repository」にチェックが入っている必要がある（未設定の場合はリポジトリのオーナーがブラウザで設定する）
 - GitHub の「Use this template」→「Create a new repository」から、新しいアプリ名でリポジトリを作成する
-- ブランチ保護、release-please 用 GitHub App のインストール、Gemini Code Assist の有効化など、リポジトリ設定はテンプレートに含まれないため、新リポジトリ側で再度設定する（このリポジトリの設定を正とする）
+- ブランチ保護、release-please 用 GitHub App のインストール、Gemini Code Assist の有効化など、リポジトリ設定はテンプレートに含まれないため、新リポジトリ側で再度設定する（このリポジトリの設定を正とする）。個別の注意点は次のとおり
+  - **ブランチ保護**: このリポジトリと同じルールを設定する。設定時に「Require approvals」が既定で有効になることがあるが、PR 作成者本人がマージする運用では自分の PR をマージできなくなるため、外しておく（reading-log で実際に発生した）
+  - **release-please 用 GitHub App（kitta81-release-please）**: インストール対象に新しいリポジトリを追加する。あわせてシークレット `APP_ID` / `APP_PRIVATE_KEY` の登録が必要だが、これはリポジトリのオーナーが手元の鍵ファイルで登録する手作業ステップで、自動化できない。未登録の間は Release Please ワークフローが失敗し続ける
+  - **Gemini Code Assist**: GitHub App のインストール対象に追加するだけでは不十分で、Google Cloud の Developer Connect（プロジェクト Nature Remo、接続 gemini-code-assist-github）に新しいリポジトリへのリンクを別途作成する必要がある。リンクがないと PR にレビューが付かない
 
 ### 2. 初期化スクリプトを実行する
 
@@ -43,6 +46,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
 
 - [ ] localStorage のキー名を新しいアプリ用に変える（テーマの `todo-app-theme`、タスク保存キー等。`src/` 内を `todo-app` で検索して洗い出す）
 - [ ] `src/domain/` の型・ロジック、`src/components/` の画面部品を新しいアプリのものに置き換える（土台部分の扱いは design.md 参照）
+- [ ] Supabase の同期層（`src/domain/sync.ts`、`src/hooks/useCloudSync.ts`、競合ダイアログ `SyncConflictDialog`）は TODO のデータ形式に依存する部分で、そのままでは流用できない。流用できるのは認証基盤（`src/lib/` の Supabase クライアント、`useAuth`、ログイン UI）まで。同期を使う場合は新しいアプリのデータ形式で再実装し、使わない場合は同期層を削除する（判断と再実装方針は新しいアプリの design.md に残す）
 
 #### 環境変数と接続先（すべて作り直す）
 
@@ -57,6 +61,17 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
 
 - [ ] 死活監視: `scripts/uptime/check.mjs` の `SITES` を新しいアプリの公開 URL 等に差し替える
 - [ ] メトリクス履歴: `metrics/history.json`（main 側のシード）を空配列にする。metrics ブランチは初回実行時に作られるため、旧アプリの metrics ブランチを持ち込まない
+
+#### 配信とプレビュー
+
+- [ ] GitHub Pages の配信方式を決める。このリポジトリ（todo-app）は gh-pages ブランチ方式（deploy.yml が gh-pages ブランチへ配信）。GitHub Actions 方式（configure-pages / deploy-pages）を選ぶ場合は、deploy.yml をその方式のものに差し替える
+- [ ] PR プレビュー（preview.yml）は gh-pages 方式が前提（pr-preview-action が gh-pages ブランチへ配信する仕組み）。Pages を GitHub Actions 方式にした場合はそのままでは使えないため、preview.yml を削除するか、プレビューの方式を再設計する
+
+#### 依存関係の更新（Dependabot）
+
+- Dependabot は新規リポジトリで有効化した直後に初回スキャンが走り、未適用の更新が一斉に PR 化される（reading-log では10件）。まとめて捌く前提でいること
+- vite と @vitejs/plugin-react は dependabot.yml の `vite-stack` グループでまとめて更新する（plugin-react が peer として対応する vite のメジャーを要求し、同時更新が必須なため）。このグループは外さない
+- typescript のメジャー更新は dependabot.yml で ignore している。typescript-eslint が新しい TypeScript メジャーに対応するまでの一時措置であり、対応したら ignore を外す（理由と対応追跡へのリンクは dependabot.yml のコメント参照）
 
 #### 文書
 
