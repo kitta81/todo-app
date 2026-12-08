@@ -49,6 +49,13 @@ export function planReplacements({ appName, displayName }) {
         { from: 'TODOアプリ', to: displayName },
       ],
     },
+    {
+      // baseURL と webServer.url に含まれるパス部分を置換する。
+      // ポート番号の変更に影響を受けないよう、パス部分のみを対象とする。
+      // baseURL と webServer.url は同じパスを含むので、1つの置換で両方カバーする。
+      path: 'playwright.config.ts',
+      replacements: [{ from: '/todo-app/', to: `/${appName}/` }],
+    },
   ];
 }
 

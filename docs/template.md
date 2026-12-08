@@ -30,6 +30,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
   - `README.md` の表示名
   - `release-please-config.json` の `package-name`
   - `vite.config.ts` の `base` / PWA マニフェストの `start_url`・`scope`（パス部分）と表示名
+  - `playwright.config.ts` の `baseURL` と `webServer.url`（プレビューのパス部分）
 
 ### 3. チェックリストで残りを差し替える
 

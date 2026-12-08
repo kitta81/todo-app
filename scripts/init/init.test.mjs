@@ -21,6 +21,9 @@ describe('planReplacements', () => {
       { from: '/todo-app/', to: '/memo-app/' },
       { from: 'TODOアプリ', to: 'メモアプリ' },
     ]);
+    expect(byPath.get('playwright.config.ts')).toEqual([
+      { from: '/todo-app/', to: '/memo-app/' },
+    ]);
   });
 
   it('アプリ名が kebab-case でない場合はエラーを投げる', () => {
