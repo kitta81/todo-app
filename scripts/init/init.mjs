@@ -50,12 +50,11 @@ export function planReplacements({ appName, displayName }) {
       ],
     },
     {
-      // baseURL と webServer.url は同じ文字列なので、1つの置換で両方カバーする。
-      // 置き忘れると新しいアプリの E2E が誤ったプレビューパスを見に行く。
+      // baseURL と webServer.url に含まれるパス部分を置換する。
+      // ポート番号の変更に影響を受けないよう、パス部分のみを対象とする。
+      // baseURL と webServer.url は同じパスを含むので、1つの置換で両方カバーする。
       path: 'playwright.config.ts',
-      replacements: [
-        { from: 'http://localhost:4173/todo-app/', to: `http://localhost:4173/${appName}/` },
-      ],
+      replacements: [{ from: '/todo-app/', to: `/${appName}/` }],
     },
   ];
 }
