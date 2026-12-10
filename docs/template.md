@@ -31,6 +31,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
   - `release-please-config.json` の `package-name`
   - `vite.config.ts` の `base` / PWA マニフェストの `start_url`・`scope`（パス部分）と表示名
   - `playwright.config.ts` の `baseURL` と `webServer.url`（プレビューのパス部分）
+  - `scripts/uptime/check.mjs` の `SITES`（新しいアプリの公開サイト1件の配列に置換する）
 
 ### 3. チェックリストで残りを差し替える
 
@@ -60,7 +61,7 @@ node scripts/init/run.mjs --name <アプリ名（kebab-case）> --title <表示�
 
 #### 監視と計測
 
-- [ ] 死活監視: `scripts/uptime/check.mjs` の `SITES` を新しいアプリの公開 URL 等に差し替える
+- [ ] 死活監視: `scripts/uptime/check.mjs` の `SITES` はスクリプトで新しいアプリの公開サイト1件に置換済み。追加で監視したいサイトがあれば `SITES` へ手動で追加する
 - [ ] メトリクス履歴: `metrics/history.json`（main 側のシード）を空配列にする。metrics ブランチは初回実行時に作られるため、旧アプリの metrics ブランチを持ち込まない
 
 #### 配信とプレビュー
