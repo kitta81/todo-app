@@ -56,6 +56,24 @@ export function planReplacements({ appName, displayName }) {
       path: 'playwright.config.ts',
       replacements: [{ from: '/todo-app/', to: `/${appName}/` }],
     },
+    {
+      // SITES は todo-app が監視したいサイトの集合で、新しいアプリでは
+      // 自分の公開サイトだけを初期値とする。追加で監視したいサイトがあれば
+      // 作成後に SITES へ手動で追加する。配列全体を1つの置換で差し替える。
+      path: 'scripts/uptime/check.mjs',
+      replacements: [
+        {
+          from: `export const SITES = [
+  { name: 'todo-app', url: 'https://kitta81.github.io/todo-app/' },
+  { name: 'muse-showcase', url: 'https://kitta81.github.io/muse-showcase/' },
+  { name: 'todo-dev-dashboard', url: 'https://kitta81.github.io/todo-dev-dashboard/' },
+];`,
+          to: `export const SITES = [
+  { name: '${appName}', url: 'https://kitta81.github.io/${appName}/' },
+];`,
+        },
+      ],
+    },
   ];
 }
 
