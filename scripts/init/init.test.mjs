@@ -24,6 +24,18 @@ describe('planReplacements', () => {
     expect(byPath.get('playwright.config.ts')).toEqual([
       { from: '/todo-app/', to: '/memo-app/' },
     ]);
+    expect(byPath.get('scripts/uptime/check.mjs')).toEqual([
+      {
+        from: `export const SITES = [
+  { name: 'todo-app', url: 'https://kitta81.github.io/todo-app/' },
+  { name: 'muse-showcase', url: 'https://kitta81.github.io/muse-showcase/' },
+  { name: 'todo-dev-dashboard', url: 'https://kitta81.github.io/todo-dev-dashboard/' },
+];`,
+        to: `export const SITES = [
+  { name: 'memo-app', url: 'https://kitta81.github.io/memo-app/' },
+];`,
+      },
+    ]);
   });
 
   it('アプリ名が kebab-case でない場合はエラーを投げる', () => {
