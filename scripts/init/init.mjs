@@ -84,7 +84,11 @@ export function planReplacements({ appName, displayName }) {
  * 返り値は { content, replacedCount, missing }。
  */
 export function applyReplacements(content, replacements) {
-  let current = content;
+  // 改行コードを LF に統一する。Windows の autocrlf で CRLF になった
+  // ファイルでも、テンプレートリテラル（LF）の置換対象と一致させるため。
+  // このリポジトリの正は LF（.editorconfig の end_of_line = lf）なので、
+  // 書き戻し時に LF になるのは意図どおり。
+  let current = content.replace(/\r\n/g, '\n');
   let replacedCount = 0;
   const missing = [];
   for (const { from, to } of replacements) {
