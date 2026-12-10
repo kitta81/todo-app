@@ -80,6 +80,13 @@ describe('applyReplacements', () => {
     expect(result.missing).toEqual([]);
   });
 
+  it('CRLF の改行コードを含む内容でも、LF の置換対象で置換できる', () => {
+    const result = applyReplacements('a\r\nb\r\nc', [{ from: 'a\nb', to: 'x' }]);
+    expect(result.content).toBe('x\nc');
+    expect(result.replacedCount).toBe(1);
+    expect(result.missing).toEqual([]);
+  });
+
   it('元の文字列は変更しない（新しい結果を返す）', () => {
     const original = 'TODOアプリ';
     const result = applyReplacements(original, [{ from: 'TODOアプリ', to: 'メモアプリ' }]);
