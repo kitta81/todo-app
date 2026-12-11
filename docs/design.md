@@ -99,6 +99,7 @@ TypeScript 7.0 にはコンパイラ API が無く（API は 7.1 で新設予定
 - 保存先は専用ブランチ `metrics` の `metrics/history.json`（エントリの配列）。main のツリーにはシード用の初期ファイルだけを置き、以後の追記は metrics ブランチ側で行う
 - エントリの形式は `{ date（ISO）, sha, tests（件数）, coverage: { statements, branches, functions, lines } | null, source }`。`source` は自動記録が `"ci"`、リリース時点の既知の値を手で入れたシードが `"release"`。カバレッジが不明な過去分は `coverage: null`
 - Metrics ワークフローが main への push のたびに `scripts/metrics/record.mjs` を実行し、カバレッジ付きテストの結果からエントリを生成して追記する。追記ロジック（既存履歴の読み込み・重複 sha のスキップ・追記）は `scripts/metrics/history.mjs` の純粋関数に切り出し、単体テストで検証する
+- バッジ表示用に `metrics/badge.json`（shields エンドポイント形式 `{ schemaVersion: 1, label: 'coverage', message: '<lines>%', color }`）も同じ場所に置く。`record.mjs` が history.json の書き込み時に一緒に生成し、README のバッジがこのファイルを指す。色は lines 90%以上で brightgreen、80%以上で yellow、それ以下で red、カバレッジ不明時は unknown / lightgrey
 - metrics ブランチへの push は `GITHUB_TOKEN`（ワークフローに `contents: write` を明示）で行う。main のブランチ保護には触れない。トリガーは main への push のみに限定し、metrics ブランチへの push では発火しないため再帰しない
 - テストが失敗したコミットは履歴に残さず、ワークフローを失敗として終了する（main の異常に気づけるようにするため）
 

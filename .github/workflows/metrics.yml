@@ -48,7 +48,7 @@ jobs:
       - name: metrics ブランチへ push する
         working-directory: metrics-branch
         run: |
-          git add metrics/history.json
+          git add metrics/history.json metrics/badge.json
           if git diff --cached --quiet; then
             echo '変更なし（同じ sha のエントリが既にあるためスキップ）'
             exit 0

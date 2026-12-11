@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { appendEntry, buildEntry, parseHistory } from './history.mjs';
+import {
+  appendEntry,
+  buildBadge,
+  buildBadgeFromHistory,
+  buildEntry,
+  parseHistory,
+} from './history.mjs';
 
 const entryA = {
   date: '2026-12-02T21:01:22Z',
@@ -50,6 +56,83 @@ describe('parseHistory', () => {
 
   it('配列でない JSON はエラーを投げる', () => {
     expect(() => parseHistory('{"date":"2026-12-03"}')).toThrow();
+  });
+});
+
+describe('buildBadge', () => {
+  it('lines カバレッジをメッセージにした shields エンドポイント形式のオブジェクトを返す', () => {
+    expect(
+      buildBadge({ statements: 94.7, branches: 91.6, functions: 96.1, lines: 97.4 }),
+    ).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: '97.4%',
+      color: 'brightgreen',
+    });
+  });
+
+  it('lines が 90% ちょうどのときは brightgreen になる', () => {
+    expect(
+      buildBadge({ statements: 90, branches: 90, functions: 90, lines: 90 }).color,
+    ).toBe('brightgreen');
+  });
+
+  it('lines が 80% 以上 90% 未満のときは yellow になる', () => {
+    expect(
+      buildBadge({ statements: 85, branches: 85, functions: 85, lines: 85 }).color,
+    ).toBe('yellow');
+    expect(
+      buildBadge({ statements: 80, branches: 80, functions: 80, lines: 80 }).color,
+    ).toBe('yellow');
+  });
+
+  it('lines が 80% 未満のときは red になる', () => {
+    expect(
+      buildBadge({ statements: 79.9, branches: 79.9, functions: 79.9, lines: 79.9 })
+        .color,
+    ).toBe('red');
+  });
+
+  it('coverage が null のときは unknown / lightgrey になる', () => {
+    expect(buildBadge(null)).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: 'unknown',
+      color: 'lightgrey',
+    });
+  });
+});
+
+describe('buildBadgeFromHistory', () => {
+  it('履歴の末尾（最新の記録）のカバレッジでバッジを作る', () => {
+    const history = [
+      { ...entryA, coverage: { statements: 85, branches: 82, functions: 88, lines: 80 } },
+      entryB,
+    ];
+    expect(buildBadgeFromHistory(history)).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: '97.3%',
+      color: 'brightgreen',
+    });
+  });
+
+  it('履歴が空の場合は unknown / lightgrey になる', () => {
+    expect(buildBadgeFromHistory([])).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: 'unknown',
+      color: 'lightgrey',
+    });
+  });
+
+  it('末尾のエントリの coverage が null の場合は unknown / lightgrey になる', () => {
+    expect(buildBadgeFromHistory([entryA])).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: 'unknown',
+      color: 'lightgrey',
+    });
   });
 });
 

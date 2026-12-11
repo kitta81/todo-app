@@ -38,6 +38,36 @@ export function appendEntry(history, entry) {
 }
 
 /**
+ * 履歴の末尾（最新の記録）のカバレッジからバッジ内容を作る。
+ * 現在実行中のエントリではなく履歴の末尾を使うことで、過去のワークフローの
+ * 再実行や完了順の前後があっても、バッジには常に最新の履歴データが反映される。
+ * 履歴が空の場合や末尾の coverage が null の場合は unknown とする。
+ */
+export function buildBadgeFromHistory(history) {
+  const latest = history[history.length - 1];
+  return buildBadge(latest?.coverage ?? null);
+}
+
+/**
+ * カバレッジから shields エンドポイント形式のバッジ内容を作る。
+ * バッジの色は lines カバレッジで決める（90%以上は 90% ゲート達成の brightgreen）。
+ * coverage が null の場合は unknown とする（不明な値を 0% と表示しないため）。
+ */
+export function buildBadge(coverage) {
+  if (
+    coverage === null ||
+    coverage === undefined ||
+    typeof coverage.lines !== 'number' ||
+    !Number.isFinite(coverage.lines)
+  ) {
+    return { schemaVersion: 1, label: 'coverage', message: 'unknown', color: 'lightgrey' };
+  }
+  const lines = round1(coverage.lines);
+  const color = lines >= 90 ? 'brightgreen' : lines >= 80 ? 'yellow' : 'red';
+  return { schemaVersion: 1, label: 'coverage', message: `${lines}%`, color };
+}
+
+/**
  * Vitest のテスト集計とカバレッジ集計（coverage-summary.json の内容）から
  * 履歴エントリを組み立てる。カバレッジ集計が無い場合、または4項目の pct の
  * いずれかが欠けている場合は、coverage を null にする（不明な値を 0 で
