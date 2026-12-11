@@ -38,6 +38,17 @@ export function appendEntry(history, entry) {
 }
 
 /**
+ * 履歴の末尾（最新の記録）のカバレッジからバッジ内容を作る。
+ * 現在実行中のエントリではなく履歴の末尾を使うことで、過去のワークフローの
+ * 再実行や完了順の前後があっても、バッジには常に最新の履歴データが反映される。
+ * 履歴が空の場合や末尾の coverage が null の場合は unknown とする。
+ */
+export function buildBadgeFromHistory(history) {
+  const latest = history[history.length - 1];
+  return buildBadge(latest?.coverage ?? null);
+}
+
+/**
  * カバレッジから shields エンドポイント形式のバッジ内容を作る。
  * バッジの色は lines カバレッジで決める（90%以上は 90% ゲート達成の brightgreen）。
  * coverage が null の場合は unknown とする（不明な値を 0% と表示しないため）。

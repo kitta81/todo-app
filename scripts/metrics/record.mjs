@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { appendEntry, buildBadge, buildEntry, parseHistory } from './history.mjs';
+import { appendEntry, buildBadgeFromHistory, buildEntry, parseHistory } from './history.mjs';
 
 function parseArgs(argv) {
   const args = {};
@@ -84,8 +84,11 @@ if (next === history) {
   console.log(`recorded: ${JSON.stringify(entry)}`);
 }
 // バッジは history.json の更新有無にかかわらず書き出す（既存エントリの
-// スキップ時でも、badge.json が未生成の場合に備える）
+// スキップ時でも、badge.json が未生成の場合に備える）。
+// 現在のエントリではなく更新後の履歴の末尾（最新の記録）を使う。
+// 過去のワークフローを再実行したときに、その時点の古いカバレッジで
+// バッジが上書きされてしまうのを防ぐため。
 writeFileSync(
   join(dirname(historyPath), 'badge.json'),
-  `${JSON.stringify(buildBadge(entry.coverage), null, 2)}\n`,
+  `${JSON.stringify(buildBadgeFromHistory(next), null, 2)}\n`,
 );
