@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { appendEntry, buildBadge, buildEntry, parseHistory } from './history.mjs';
+import {
+  appendEntry,
+  buildBadge,
+  buildBadgeFromHistory,
+  buildEntry,
+  parseHistory,
+} from './history.mjs';
 
 const entryA = {
   date: '2026-12-02T21:01:22Z',
@@ -89,6 +95,39 @@ describe('buildBadge', () => {
 
   it('coverage が null のときは unknown / lightgrey になる', () => {
     expect(buildBadge(null)).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: 'unknown',
+      color: 'lightgrey',
+    });
+  });
+});
+
+describe('buildBadgeFromHistory', () => {
+  it('履歴の末尾（最新の記録）のカバレッジでバッジを作る', () => {
+    const history = [
+      { ...entryA, coverage: { statements: 85, branches: 82, functions: 88, lines: 80 } },
+      entryB,
+    ];
+    expect(buildBadgeFromHistory(history)).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: '97.3%',
+      color: 'brightgreen',
+    });
+  });
+
+  it('履歴が空の場合は unknown / lightgrey になる', () => {
+    expect(buildBadgeFromHistory([])).toEqual({
+      schemaVersion: 1,
+      label: 'coverage',
+      message: 'unknown',
+      color: 'lightgrey',
+    });
+  });
+
+  it('末尾のエントリの coverage が null の場合は unknown / lightgrey になる', () => {
+    expect(buildBadgeFromHistory([entryA])).toEqual({
       schemaVersion: 1,
       label: 'coverage',
       message: 'unknown',
