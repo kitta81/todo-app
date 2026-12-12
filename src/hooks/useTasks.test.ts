@@ -194,6 +194,26 @@ describe('useTasks', () => {
     expect(saved.updatedAt).toBe('2026-12-01T12:00:00.000Z');
   });
 
+  it('adoptData で同じ配列参照でも、更新日時が変われば保存が走る', () => {
+    const { result } = renderHook(() => useTasks());
+    act(() => {
+      result.current.addTask({ ...emptyValues, text: '元のタスク' });
+    });
+    const tasks = result.current.tasks;
+    const lists = result.current.lists;
+    act(() => {
+      result.current.adoptData({
+        tasks,
+        lists,
+        updatedAt: '2026-12-05T00:00:00.000Z',
+      });
+    });
+    // 同じ配列参照でも、新しい配列として扱われて保存 effect が走ること
+    expect(result.current.dataUpdatedAt).toBe('2026-12-05T00:00:00.000Z');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { updatedAt?: string };
+    expect(saved.updatedAt).toBe('2026-12-05T00:00:00.000Z');
+  });
+
   it('resetToGuest で空のゲスト状態に戻る', () => {
     const { result } = renderHook(() => useTasks());
     act(() => {
