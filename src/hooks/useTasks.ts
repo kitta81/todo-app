@@ -299,12 +299,13 @@ export function useTasks() {
   };
 
   // クラウドから取得したデータでローカルを置き換える（同期の取り込み）。
-  // 更新日時もそのまま引き継ぎ、保存内容にも反映させる
+  // 更新日時もそのまま引き継ぎ、保存内容にも反映させる。
+  // 配列はコピーして渡す（同じ参照だと React が変更なしと判断し、保存 effect が走らないため）
   const adoptData = (data: StorageData) => {
     setUndoSnapshot(null);
     pendingUpdatedAt.current = data.updatedAt;
-    setTasks(data.tasks);
-    setLists(data.lists);
+    setTasks([...data.tasks]);
+    setLists([...data.lists]);
     setActiveListId((prev) =>
       prev === 'all' || data.lists.some((l) => l.id === prev) ? prev : 'all',
     );

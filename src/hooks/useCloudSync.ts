@@ -46,6 +46,9 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
   const conflictRef = useRef<RemoteSnapshot | null>(null);
   const dataRef = useRef(data);
   const adoptRef = useRef(onAdoptRemote);
+  // 保存処理を順次実行するための Promise チェーン。並行した書き込みが
+  // 古いデータで新しいデータを上書きするのを防ぐ
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   // 非同期処理から最新の値を見るための ref は、render 中ではなく effect で更新する。
   // この effect は他の effect より先に宣言されているため、同期処理が読む時点では最新になっている
   useEffect(() => {
@@ -62,6 +65,9 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
       return;
     }
     if (syncedUserIdRef.current === user.id) return;
+    // ユーザーが切り替わった（または再ログインした）場合は、前のユーザーの未処理の保存が
+    // 新しいユーザーの保存をブロックしないよう、キューをリセットする
+    saveQueueRef.current = Promise.resolve();
     syncedUserIdRef.current = user.id;
     let cancelled = false;
     void (async () => {
@@ -78,11 +84,27 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
         const decision = resolveInitialSync(local, remote);
         if (decision === 'upload') {
           const stamp = local.updatedAt ?? new Date().toISOString();
-          await client.upsertUserData(user.id, buildRow(local, stamp));
-          lastSyncedStampRef.current = stamp;
-          if (local.updatedAt === null) {
-            // 更新日時がなかったローカルデータには、アップロードした日時を刻む
-            adoptRef.current({ ...local, updatedAt: stamp });
+          // 初回同期のアップロードも保存キューに繋ぎ、アップロード中に起きた変更の
+          // デバウンス保存が追い越して古いデータで上書きしないようにする。
+          // エラーは変数に保持し、キューの解決後に再スローして外側の catch で拾う
+          let uploadError: unknown = null;
+          const savePromise = saveQueueRef.current.then(async () => {
+            if (cancelled) return;
+            try {
+              await client.upsertUserData(user.id, buildRow(local, stamp));
+              lastSyncedStampRef.current = stamp;
+              if (local.updatedAt === null) {
+                // 更新日時がなかったローカルデータには、アップロードした日時を刻む
+                adoptRef.current({ ...local, updatedAt: stamp });
+              }
+            } catch (err) {
+              uploadError = err;
+            }
+          });
+          saveQueueRef.current = savePromise;
+          await savePromise;
+          if (uploadError) {
+            throw uploadError;
           }
         } else if (decision === 'download' && remote !== null) {
           lastSyncedStampRef.current = remote.updatedAt;
@@ -94,6 +116,7 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
           setConflict(remote);
         }
       } catch {
+        if (cancelled) return;
         // 取得・保存に失敗してもローカルの表示はそのまま使える（次回ログイン時に再試行される）
         syncedUserIdRef.current = null;
       }
@@ -111,17 +134,23 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
     const stamp = data.updatedAt;
     if (stamp === null || stamp === lastSyncedStampRef.current) return;
     const timer = setTimeout(() => {
-      void (async () => {
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        // 実行時にユーザーが切り替わっていたら、古いユーザーの保存は実行しない
+        if (syncedUserIdRef.current !== user.id) return;
+        // 実行時により新しい変更が控えていれば、古い保存はスキップする
+        if (stamp !== dataRef.current.updatedAt) return;
+        // すでに同じスタンプが同期済みなら、二重保存しない
+        if (stamp === lastSyncedStampRef.current) return;
         try {
           await client.upsertUserData(user.id, buildRow(dataRef.current, stamp));
           lastSyncedStampRef.current = stamp;
         } catch {
           // 保存に失敗してもローカルは正のまま。次の変更時に再送される
         }
-      })();
+      });
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [data, user, client]);
+  }, [data.updatedAt, user, client]);
 
   const resolveConflict = (choice: SyncConflictChoice) => {
     const remote = conflictRef.current;
@@ -138,7 +167,10 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
     if (local.updatedAt === null) {
       adoptRef.current({ ...local, updatedAt: stamp });
     }
-    void (async () => {
+    // 自動保存と同じキューに繋ぎ、保存が順番に実行されるようにする
+    saveQueueRef.current = saveQueueRef.current.then(async () => {
+      // 実行時にユーザーが切り替わっていたら、古いユーザーの保存は実行しない
+      if (syncedUserIdRef.current !== user.id) return;
       try {
         await client.upsertUserData(user.id, buildRow(local, stamp));
         // 同期済みの印は、保存が成功してから付ける（失敗時に再送されなくなるのを防ぐ）
@@ -146,7 +178,7 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
       } catch {
         // 保存に失敗してもローカルは正のまま。同期済み扱いにしないため、次の変更時に再送される
       }
-    })();
+    });
   };
 
   return { conflict, resolveConflict };

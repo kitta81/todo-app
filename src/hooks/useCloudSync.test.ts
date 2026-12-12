@@ -271,4 +271,249 @@ describe('useCloudSync のログイン中の保存', () => {
     });
     expect(client.upsertUserData).not.toHaveBeenCalled();
   });
+
+  it('連続した変更の保存は直列化され、古い保存は新しい保存を追い越さない', async () => {
+    vi.useFakeTimers();
+    const client = fakeClient();
+    const pendingResolves: (() => void)[] = [];
+    client.upsertUserData.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          pendingResolves.push(resolve);
+        }),
+    );
+    const props = baseProps(client);
+    const { rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    // 初回同期（アップロード）の完了を待つ
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    pendingResolves[0]();
+    await act(async () => undefined);
+    client.upsertUserData.mockClear();
+    pendingResolves.length = 0;
+    // 変更1。保存が始まるが、クラウドへの書き込みはまだ終わらない
+    rerender({ ...props, data: storageData([localTask], '2026-12-02T01:00:00.000Z') });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 変更2。先の保存が終わるまで、次の保存は始まらない
+    rerender({
+      ...props,
+      data: storageData(
+        [localTask, { id: 'c', text: '追加したタスク', done: false }],
+        '2026-12-02T02:00:00.000Z',
+      ),
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 先の保存が終わると、次の保存が走る。クラウドに残るのは最新のデータ
+    pendingResolves[0]();
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(2);
+    const [, row] = client.upsertUserData.mock.calls[1];
+    expect(row.updatedAt).toBe('2026-12-02T02:00:00.000Z');
+    expect(row.data.tasks).toHaveLength(2);
+  });
+
+  it('競合解決の保存はデバウンス保存と同じキューで順番に実行される', async () => {
+    const client = fakeClient();
+    client.fetchUserData.mockResolvedValue(remoteRow([remoteTask], '2026-12-01T00:00:00.000Z'));
+    const pendingResolves: (() => void)[] = [];
+    client.upsertUserData.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          pendingResolves.push(resolve);
+        }),
+    );
+    const props = { ...baseProps(client), data: storageData([localTask], null) };
+    const { result, rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    await waitFor(() => expect(result.current.conflict).not.toBeNull());
+    // waitFor は実タイマーで待つため、競合の出現を確認してから fake タイマーに切り替える
+    vi.useFakeTimers();
+    await act(async () => {
+      result.current.resolveConflict('local');
+    });
+    // 競合解決の保存が始まるが、クラウドへの書き込みはまだ終わらない
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // その直後のローカル変更の保存は、競合解決の保存が終わるまで始まらない
+    rerender({
+      ...props,
+      data: storageData(
+        [localTask, { id: 'c', text: '追加したタスク', done: false }],
+        '2026-12-02T02:00:00.000Z',
+      ),
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 競合解決の保存が終わると、次の保存が走る
+    pendingResolves[0]();
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(2);
+    const [, row] = client.upsertUserData.mock.calls[1];
+    expect(row.updatedAt).toBe('2026-12-02T02:00:00.000Z');
+  });
+
+  it('初回同期のアップロード中に変更しても、デバウンス保存はアップロードの後で実行される', async () => {
+    vi.useFakeTimers();
+    const client = fakeClient();
+    const pendingResolves: (() => void)[] = [];
+    client.upsertUserData.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          pendingResolves.push(resolve);
+        }),
+    );
+    const props = baseProps(client);
+    const { rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    // 初回同期のアップロードが始まるが、まだ終わらない
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // その間にローカルを変更しても、デバウンス保存はアップロードの後になる
+    rerender({
+      ...props,
+      data: storageData(
+        [localTask, { id: 'c', text: '追加したタスク', done: false }],
+        '2026-12-02T01:00:00.000Z',
+      ),
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // アップロードが終わると、デバウンス保存が走る
+    pendingResolves[0]();
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(2);
+    const [, row] = client.upsertUserData.mock.calls[1];
+    expect(row.updatedAt).toBe('2026-12-02T01:00:00.000Z');
+    expect(row.data.tasks).toHaveLength(2);
+  });
+
+  it('保存の実行時にユーザーが切り替わっていたら、その保存はスキップされる', async () => {
+    vi.useFakeTimers();
+    const client = fakeClient();
+    client.fetchUserData.mockResolvedValueOnce(null);
+    client.fetchUserData.mockResolvedValue(
+      remoteRow([remoteTask], '2026-12-02T02:00:00.000Z'),
+    );
+    const pendingResolves: (() => void)[] = [];
+    client.upsertUserData.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          pendingResolves.push(resolve);
+        }),
+    );
+    const user2: AuthUser = { id: 'user-2', email: 'b@example.com' };
+    const props = baseProps(client);
+    const { rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    // 初回同期（アップロード）の完了を待つ
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    pendingResolves[0]();
+    await act(async () => undefined);
+    client.upsertUserData.mockClear();
+    pendingResolves.length = 0;
+    // 変更1の保存が始まるが、クラウドへの書き込みはまだ終わらない
+    rerender({ ...props, data: storageData([localTask], '2026-12-02T01:00:00.000Z') });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 変更2の保存がキューに積まれる
+    rerender({
+      ...props,
+      data: storageData(
+        [localTask, { id: 'c', text: '追加したタスク', done: false }],
+        '2026-12-02T02:00:00.000Z',
+      ),
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // ユーザーが切り替わる（クラウドのデータはローカルと同じ更新日時で、取り込みは発生しない）
+    rerender({
+      ...props,
+      user: user2,
+      data: storageData(
+        [localTask, { id: 'c', text: '追加したタスク', done: false }],
+        '2026-12-02T02:00:00.000Z',
+      ),
+    });
+    await act(async () => undefined);
+    expect(client.fetchUserData).toHaveBeenCalledTimes(2);
+    // 先の保存が終わっても、古いユーザーの保存は実行されない
+    pendingResolves[0]();
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+  });
+
+  it('競合解決で保存済みのスタンプは、デバウンス保存では二重に送られない', async () => {
+    const client = fakeClient();
+    client.fetchUserData.mockResolvedValue(remoteRow([remoteTask], '2026-12-01T00:00:00.000Z'));
+    const pendingResolves: (() => void)[] = [];
+    client.upsertUserData.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          pendingResolves.push(resolve);
+        }),
+    );
+    const props = { ...baseProps(client), data: storageData([localTask], null) };
+    const { result, rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    await waitFor(() => expect(result.current.conflict).not.toBeNull());
+    vi.useFakeTimers();
+    await act(async () => {
+      result.current.resolveConflict('local');
+    });
+    // 競合解決の保存が始まるが、クラウドへの書き込みはまだ終わらない
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 解決で刻まれた更新日時のデータへ更新し、デバウンス保存をキューに積む
+    const adopted = (props.onAdoptRemote as Mock).mock.calls[0][0] as StorageData;
+    rerender({ ...props, data: adopted });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 競合解決の保存が終わると、同じスタンプのデバウンス保存はスキップされる
+    pendingResolves[0]();
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useCloudSync の初回同期のキャンセル', () => {
+  it('取得に失敗してキャンセル済みの場合は、同期済みユーザー情報をリセットしない', async () => {
+    const client = fakeClient();
+    const fetchResolvers: {
+      resolve: (row: UserDataRow | null) => void;
+      reject: (err: Error) => void;
+    }[] = [];
+    client.fetchUserData.mockImplementation(
+      () =>
+        new Promise<UserDataRow | null>((resolve, reject) => {
+          fetchResolvers.push({ resolve, reject });
+        }),
+    );
+    const user2: AuthUser = { id: 'user-2', email: 'b@example.com' };
+    const props = baseProps(client);
+    const { rerender } = renderHook((p) => useCloudSync(p), { initialProps: props });
+    // ユーザーが切り替わり、最初の取得はキャンセルされる
+    rerender({ ...props, user: user2 });
+    expect(client.fetchUserData).toHaveBeenCalledTimes(2);
+    // キャンセル済みの取得が失敗しても、切り替え後の同期状態は壊れない
+    fetchResolvers[0].reject(new Error('network error'));
+    await act(async () => undefined);
+    fetchResolvers[1].resolve(null);
+    await act(async () => undefined);
+    expect(client.upsertUserData).toHaveBeenCalledTimes(1);
+    // 同じユーザーの別オブジェクトで再レンダーしても、初回同期はやり直されない
+    rerender({ ...props, user: { ...user2 } });
+    await act(async () => undefined);
+    expect(client.fetchUserData).toHaveBeenCalledTimes(2);
+  });
 });
