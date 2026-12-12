@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.10.1...todo-app-v0.11.0) (2026-12-12)
+
+
+### 新機能
+
+* initスクリプトで playwright.config.ts の baseURL を置換する ([#158](https://github.com/kitta81/todo-app/issues/158)) ([06c9f5e](https://github.com/kitta81/todo-app/commit/06c9f5ecd37312fcd176c881fe06eba1ec740564))
+* initスクリプトで uptime の SITES を新しいアプリの公開サイトに置換する ([#161](https://github.com/kitta81/todo-app/issues/161)) ([9002c69](https://github.com/kitta81/todo-app/commit/9002c69d0e38ae2d16698947c8731f7fd94dba6d))
+* READMEにテストカバレッジのバッジを表示する ([#163](https://github.com/kitta81/todo-app/issues/163)) ([49064fa](https://github.com/kitta81/todo-app/commit/49064fa7318b8a4dee5f92e939e1ccf12539e005))
+
+
+### 修正
+
+* 同期の保存を Promise チェーンで直列化し、adoptData で配列をコピーする ([#165](https://github.com/kitta81/todo-app/issues/165)) ([32cb336](https://github.com/kitta81/todo-app/commit/32cb336f0d3e33c832418497bdafba9bf5aa3770))
+
 ## [0.10.1](https://github.com/kitta81/todo-app/compare/todo-app-v0.10.0...todo-app-v0.10.1) (2026-12-06)
 
 
