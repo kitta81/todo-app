@@ -46,6 +46,9 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
   const conflictRef = useRef<RemoteSnapshot | null>(null);
   const dataRef = useRef(data);
   const adoptRef = useRef(onAdoptRemote);
+  // 保存処理を順次実行するための Promise チェーン。並行した書き込みが
+  // 古いデータで新しいデータを上書きするのを防ぐ
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   // 非同期処理から最新の値を見るための ref は、render 中ではなく effect で更新する。
   // この effect は他の effect より先に宣言されているため、同期処理が読む時点では最新になっている
   useEffect(() => {
@@ -94,6 +97,7 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
           setConflict(remote);
         }
       } catch {
+        if (cancelled) return;
         // 取得・保存に失敗してもローカルの表示はそのまま使える（次回ログイン時に再試行される）
         syncedUserIdRef.current = null;
       }
@@ -111,17 +115,19 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
     const stamp = data.updatedAt;
     if (stamp === null || stamp === lastSyncedStampRef.current) return;
     const timer = setTimeout(() => {
-      void (async () => {
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        // 実行時により新しい変更が控えていれば、古い保存はスキップする
+        if (stamp !== dataRef.current.updatedAt) return;
         try {
           await client.upsertUserData(user.id, buildRow(dataRef.current, stamp));
           lastSyncedStampRef.current = stamp;
         } catch {
           // 保存に失敗してもローカルは正のまま。次の変更時に再送される
         }
-      })();
+      });
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [data, user, client]);
+  }, [data.updatedAt, user, client]);
 
   const resolveConflict = (choice: SyncConflictChoice) => {
     const remote = conflictRef.current;
@@ -138,7 +144,8 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
     if (local.updatedAt === null) {
       adoptRef.current({ ...local, updatedAt: stamp });
     }
-    void (async () => {
+    // 自動保存と同じキューに繋ぎ、保存が順番に実行されるようにする
+    saveQueueRef.current = saveQueueRef.current.then(async () => {
       try {
         await client.upsertUserData(user.id, buildRow(local, stamp));
         // 同期済みの印は、保存が成功してから付ける（失敗時に再送されなくなるのを防ぐ）
@@ -146,7 +153,7 @@ export function useCloudSync({ user, client, data, onAdoptRemote }: UseCloudSync
       } catch {
         // 保存に失敗してもローカルは正のまま。同期済み扱いにしないため、次の変更時に再送される
       }
-    })();
+    });
   };
 
   return { conflict, resolveConflict };
