@@ -307,5 +307,17 @@
       "lines": 97.2
     },
     "source": "ci"
+  },
+  {
+    "date": "2026-12-13T00:13:22Z",
+    "sha": "9eaa5298996588eed616c33bb50de24234ccbd59",
+    "tests": 240,
+    "coverage": {
+      "statements": 94.4,
+      "branches": 91.3,
+      "functions": 96.1,
+      "lines": 97.2
+    },
+    "source": "ci"
   }
 ]
