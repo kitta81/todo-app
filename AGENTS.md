@@ -166,7 +166,7 @@
 ## リリース方針
 
 - リリースは release-please が自動で作るリリースPR経由で行う。手動でバージョンを上げたりタグを打ったりしない
-- release-please は既定の `GITHUB_TOKEN` で動作する（専用 GitHub App の秘密鍵やシークレット登録は不要）。前提として、リポジトリ設定「Allow GitHub Actions to create and approve pull requests」が有効である必要がある。`GITHUB_TOKEN` で作られたリリースPRでは CI が自動起動しないため、リリース自動マージ側が `GITHUB_TOKEN` ではない認証情報（kitta81-muse の PAT）で空コミットを push して CI を起動する（`GITHUB_TOKEN` による push では CI は起動しない）
+- release-please は既定の `GITHUB_TOKEN` で動作する（専用 GitHub App の秘密鍵やシークレット登録は不要）。前提として、リポジトリ設定「Allow GitHub Actions to create and approve pull requests」が有効である必要がある。なお、`GITHUB_TOKEN` で作られたリリースPRでは CI が自動起動しないため、リリース自動マージ側で CI を起動する（詳細は [docs/skills/release.md](docs/skills/release.md) を参照）
 - リリースPRは CI が全て成功し、未resolveのGeminiスレッドがなければ、承認なしでマージする（自動マージ。cron: release-auto-merge が担当する）
 - 手順の詳細は [docs/skills/release.md](docs/skills/release.md) を参照
 
