@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.11.0...todo-app-v0.12.0) (2026-12-24)
+
+
+### 新機能
+
+* 今週が期限の未完了タスク件数を表示する ([#186](https://github.com/kitta81/todo-app/issues/186)) ([cdad6ad](https://github.com/kitta81/todo-app/commit/cdad6ad06f40a0421a475820d1b27dfd14bd2888))
+
 ## [0.11.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.10.1...todo-app-v0.11.0) (2026-12-13)
 
 
