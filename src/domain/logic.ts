@@ -104,11 +104,10 @@ export function isDueTomorrow(task: Task, tomorrow: string): boolean {
   return task.due !== undefined && !task.done && task.due === tomorrow;
 }
 
-// 今週が期限: 今日から今週日曜（月曜始まり）までに期限がある未完了タスク
-export function isDueThisWeek(task: Task, today: string): boolean {
-  return (
-    task.due !== undefined && !task.done && task.due >= today && task.due <= endOfWeekString(today)
-  );
+// 今週が期限: 今日から今週日曜（月曜始まり）までに期限がある未完了タスク。
+// endOfWeek は呼び出し側で1回だけ計算して渡す（ループ内での再計算を避ける）
+export function isDueThisWeek(task: Task, today: string, endOfWeek: string): boolean {
+  return task.due !== undefined && !task.done && task.due >= today && task.due <= endOfWeek;
 }
 
 // 「今日のタスク」: 期限切れを含む、今日以前が期限の未完了タスク

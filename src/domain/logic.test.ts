@@ -60,12 +60,13 @@ describe('今週が期限の判定', () => {
 
   it('今日〜今週日曜の未完了だけが対象', () => {
     const today = '2026-12-03';
+    const endOfWeek = '2026-12-06';
     const task = (due: string, done = false): Task => ({ id: due, text: 'x', done, due });
-    expect(isDueThisWeek(task('2026-12-03'), today)).toBe(true);
-    expect(isDueThisWeek(task('2026-12-06'), today)).toBe(true);
-    expect(isDueThisWeek(task('2026-12-02'), today)).toBe(false); // 期限切れ
-    expect(isDueThisWeek(task('2026-12-07'), today)).toBe(false); // 来週
-    expect(isDueThisWeek(task('2026-12-04', true), today)).toBe(false); // 完了
-    expect(isDueThisWeek({ id: 'n', text: 'x', done: false }, today)).toBe(false); // 期限なし
+    expect(isDueThisWeek(task('2026-12-03'), today, endOfWeek)).toBe(true);
+    expect(isDueThisWeek(task('2026-12-06'), today, endOfWeek)).toBe(true);
+    expect(isDueThisWeek(task('2026-12-02'), today, endOfWeek)).toBe(false); // 期限切れ
+    expect(isDueThisWeek(task('2026-12-07'), today, endOfWeek)).toBe(false); // 来週
+    expect(isDueThisWeek(task('2026-12-04', true), today, endOfWeek)).toBe(false); // 完了
+    expect(isDueThisWeek({ id: 'n', text: 'x', done: false }, today, endOfWeek)).toBe(false); // 期限なし
   });
 });

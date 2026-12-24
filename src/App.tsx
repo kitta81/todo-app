@@ -15,6 +15,7 @@ import {
   compareTasks,
   computeTaskStats,
   filterTasks,
+  endOfWeekString,
   isDueToday,
   isDueThisWeek,
   isDueTomorrow,
@@ -165,7 +166,8 @@ export default function App() {
   const overdueCount = tasks.filter((t) => isOverdue(t, today)).length;
   const dueTodayCount = tasks.filter((t) => isDueToday(t, today)).length;
   const dueTomorrowCount = tasks.filter((t) => isDueTomorrow(t, tomorrow)).length;
-  const dueThisWeekCount = tasks.filter((t) => isDueThisWeek(t, today)).length;
+  const endOfWeek = endOfWeekString(today);
+  const dueThisWeekCount = tasks.filter((t) => isDueThisWeek(t, today, endOfWeek)).length;
   const completedCount = tasks.length - remaining;
   // 統計はパネル表示中のみ計算する
   const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
