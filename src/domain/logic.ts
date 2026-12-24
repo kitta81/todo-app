@@ -42,6 +42,17 @@ export function matchesQuery(task: Task, query: string): boolean {
   return (task.subtasks ?? []).some((s) => s.text.toLowerCase().includes(q));
 }
 
+// 今週（月曜始まり）の日曜日の日付文字列を返す
+export function endOfWeekString(today: string): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  // getDay: 日曜=0。日曜までの残り日数を足す
+  date.setDate(date.getDate() + ((7 - date.getDay()) % 7));
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 // 統計表示用の集計。優先度とタグは未完了タスクのみを対象にする
 export function computeTaskStats(tasks: Task[], today: string, tomorrow: string): TaskStats {
   const total = tasks.length;
@@ -52,6 +63,8 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
   let overdue = 0;
   let dueToday = 0;
   let dueTomorrow = 0;
+  let dueThisWeek = 0;
+  const endOfWeek = endOfWeekString(today);
   const tagCounts = new Map<string, number>();
   for (const t of activeTasks) {
     if (t.priority) byPriority[t.priority] += 1;
@@ -59,6 +72,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     if (t.due !== undefined && t.due < today) overdue += 1;
     if (t.due === today) dueToday += 1;
     if (t.due === tomorrow) dueTomorrow += 1;
+    if (t.due !== undefined && t.due >= today && t.due <= endOfWeek) dueThisWeek += 1;
     for (const tag of t.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   }
   return {
@@ -69,6 +83,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     overdue,
     dueToday,
     dueTomorrow,
+    dueThisWeek,
     byPriority,
     noPriority,
     byTag: [...tagCounts.entries()]
@@ -87,6 +102,12 @@ export function isDueToday(task: Task, today: string): boolean {
 
 export function isDueTomorrow(task: Task, tomorrow: string): boolean {
   return task.due !== undefined && !task.done && task.due === tomorrow;
+}
+
+// 今週が期限: 今日から今週日曜（月曜始まり）までに期限がある未完了タスク。
+// endOfWeek は呼び出し側で1回だけ計算して渡す（ループ内での再計算を避ける）
+export function isDueThisWeek(task: Task, today: string, endOfWeek: string): boolean {
+  return task.due !== undefined && !task.done && task.due >= today && task.due <= endOfWeek;
 }
 
 // 「今日のタスク」: 期限切れを含む、今日以前が期限の未完了タスク

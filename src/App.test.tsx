@@ -609,6 +609,9 @@ describe('期限リマインダー', () => {
   };
 
   it('期限切れと今日が期限の件数がサマリーに表示される', async () => {
+    // 曜日依存をなくすため木曜日に固定する（明日も今週内になる）
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 11, 24, 12, 0, 0));
     const user = userEvent.setup();
     render(<App />);
     const input = screen.getByLabelText('やること');
@@ -625,6 +628,8 @@ describe('期限リマインダー', () => {
     expect(screen.getByText('期限切れ 1 件')).toBeInTheDocument();
     expect(screen.getByText('今日が期限 1 件')).toBeInTheDocument();
     expect(screen.getByText('明日が期限 1 件')).toBeInTheDocument();
+    expect(screen.getByText('今週が期限 2 件')).toBeInTheDocument();
+    vi.useRealTimers();
     expect(screen.getByText(/（今日）/)).toBeInTheDocument();
   });
 });

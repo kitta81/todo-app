@@ -6,6 +6,7 @@ interface StatsPanelProps {
   overdueCount: number;
   dueTodayCount: number;
   dueTomorrowCount: number;
+  dueThisWeekCount: number;
 }
 
 // 統計パネルと、期限リマインダーのバッジ群
@@ -14,6 +15,7 @@ export function StatsPanel({
   overdueCount,
   dueTodayCount,
   dueTomorrowCount,
+  dueThisWeekCount,
 }: StatsPanelProps) {
   return (
     <>
@@ -26,7 +28,7 @@ export function StatsPanel({
             <Text size="sm">完了率 {stats.completionRate}%</Text>
             <Text size="sm">
               期限切れ {stats.overdue} 件 ・ 今日が期限 {stats.dueToday} 件 ・ 明日が期限{' '}
-              {stats.dueTomorrow} 件
+              {stats.dueTomorrow} 件 ・ 今週が期限 {stats.dueThisWeek} 件
             </Text>
             <Text size="sm">
               未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件 ・ 低{' '}
@@ -44,7 +46,7 @@ export function StatsPanel({
           </Stack>
         </Paper>
       )}
-      {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0) && (
+      {(overdueCount > 0 || dueTodayCount > 0 || dueTomorrowCount > 0 || dueThisWeekCount > 0) && (
         <Group gap="xs" mt="xs">
           {overdueCount > 0 && (
             <Badge color="red" variant="filled">
@@ -59,6 +61,11 @@ export function StatsPanel({
           {dueTomorrowCount > 0 && (
             <Badge color="yellow" variant="filled">
               明日が期限 {dueTomorrowCount} 件
+            </Badge>
+          )}
+          {dueThisWeekCount > 0 && (
+            <Badge color="teal" variant="filled">
+              今週が期限 {dueThisWeekCount} 件
             </Badge>
           )}
         </Group>

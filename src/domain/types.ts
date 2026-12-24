@@ -86,6 +86,7 @@ export interface TaskStats {
   overdue: number;
   dueToday: number;
   dueTomorrow: number;
+  dueThisWeek: number;
   byPriority: Record<Priority, number>;
   noPriority: number;
   byTag: TagCount[];
