@@ -625,6 +625,9 @@ describe('期限リマインダー', () => {
     expect(screen.getByText('期限切れ 1 件')).toBeInTheDocument();
     expect(screen.getByText('今日が期限 1 件')).toBeInTheDocument();
     expect(screen.getByText('明日が期限 1 件')).toBeInTheDocument();
+    // 今週が期限は今日分＋（明日が今週内なら明日分）。日曜だけ明日は来週になる
+    const thisWeekCount = new Date().getDay() === 0 ? 1 : 2;
+    expect(screen.getByText(`今週が期限 ${thisWeekCount} 件`)).toBeInTheDocument();
     expect(screen.getByText(/（今日）/)).toBeInTheDocument();
   });
 });

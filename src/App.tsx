@@ -16,6 +16,7 @@ import {
   computeTaskStats,
   filterTasks,
   isDueToday,
+  isDueThisWeek,
   isDueTomorrow,
   isOverdue,
   todayString,
@@ -164,6 +165,7 @@ export default function App() {
   const overdueCount = tasks.filter((t) => isOverdue(t, today)).length;
   const dueTodayCount = tasks.filter((t) => isDueToday(t, today)).length;
   const dueTomorrowCount = tasks.filter((t) => isDueTomorrow(t, tomorrow)).length;
+  const dueThisWeekCount = tasks.filter((t) => isDueThisWeek(t, today)).length;
   const completedCount = tasks.length - remaining;
   // 統計はパネル表示中のみ計算する
   const stats = showStats ? computeTaskStats(tasks, today, tomorrow) : undefined;
@@ -263,6 +265,7 @@ export default function App() {
           overdueCount={overdueCount}
           dueTodayCount={dueTodayCount}
           dueTomorrowCount={dueTomorrowCount}
+          dueThisWeekCount={dueThisWeekCount}
         />
         {undoSnapshot !== null && (
           <Paper withBorder p="xs" radius="md" mb="md" role="alert">
