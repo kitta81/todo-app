@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { computeTaskStats, endOfWeekString, isDueThisWeek, nextDueDate } from './logic';
+import {
+  computeTaskStats,
+  endOfWeekString,
+  formatTaskStatsSummary,
+  isDueThisWeek,
+  nextDueDate,
+} from './logic';
 import type { Task } from './types';
 
 describe('nextDueDate の計算', () => {
@@ -47,6 +53,42 @@ describe('統計集計', () => {
       { tag: 'w', count: 1 },
       { tag: 'x', count: 1 },
     ]);
+  });
+});
+
+describe('タスク統計サマリーのコピー用テキスト', () => {
+  it('統計の表示項目を1行ずつ改行区切りで表し、タグ別件数があればタグの行を加える', () => {
+    const stats = computeTaskStats(
+      [
+        { id: '1', text: 'a', done: true, priority: 'high', tags: ['x'] },
+        { id: '2', text: 'b', done: false, due: '2026-12-02', priority: 'high', tags: ['x', 'y'] },
+        { id: '3', text: 'c', done: false, due: '2026-12-03', priority: 'low', tags: ['y'] },
+        { id: '4', text: 'd', done: false, due: '2026-12-04' },
+      ],
+      '2026-12-03',
+      '2026-12-04',
+    );
+    expect(formatTaskStatsSummary(stats)).toBe(
+      [
+        '合計 4 件（完了 1 件 ・ 未完了 3 件）',
+        '完了率 25%',
+        '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件',
+        '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
+        'タグ別（未完了）: #y 2 件、#x 1 件',
+      ].join('\n'),
+    );
+  });
+
+  it('タグ別件数がなければタグの行を含めず、0件でも0件として表す', () => {
+    const stats = computeTaskStats([], '2026-12-03', '2026-12-04');
+    expect(formatTaskStatsSummary(stats)).toBe(
+      [
+        '合計 0 件（完了 0 件 ・ 未完了 0 件）',
+        '完了率 0%',
+        '期限切れ 0 件 ・ 今日が期限 0 件 ・ 明日が期限 0 件 ・ 今週が期限 0 件',
+        '未完了の優先度：高 0 件 ・ 中 0 件 ・ 低 0 件 ・ なし 0 件',
+      ].join('\n'),
+    );
   });
 });
 
