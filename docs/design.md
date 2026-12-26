@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `src/domain/types.ts` | `Task` / `Subtask` / `TaskList` / `TaskStorage` など | 保存データと画面で扱うデータの形の定義、表示用の定数（優先度・繰り返し・リストの既定値） |
 | `src/domain/storage.ts` | `parseStorageJson` / `parseTasksJson` / `loadStorageData` / `saveTasks` / `serializeTasks` / `loadTheme` | 外部データの検証（型ガード）、localStorage との読み書き、スキーマの検証と移行、エクスポート形式への変換 |
-| `src/domain/logic.ts` | `computeTaskStats` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
+| `src/domain/logic.ts` | `computeTaskStats` / `formatTaskStatsSummary` / `nextDueDate` / `matchesQuery` / `filterTasks` / `compareTasks` / `parseTags` | 統計集計と統計サマリーのテキスト化、繰り返しの次回期限計算、検索の一致判定、絞り込みと並び替え、期限判定、日付とタグ入力の正規化 |
 | `src/domain/sync.ts` | `resolveInitialSync` / `isPristine` | 初回ログイン時の同期方針（アップロード／取り込み／競合確認）の判定 |
 | `src/lib/supabase.ts` | `isSupabaseConfigured` / `loadSupabaseClient` | Supabase への接続基盤。環境変数による有効化、supabase-js の動的 import、アプリ向けの最小インターフェース（`SupabaseClientLike`）への変換 |
 | `src/lib/sentry.ts` | `isSentryConfigured` / `buildSentryOptions` / `initSentry` | Sentry への接続基盤。環境変数（DSN）による有効化、@sentry/react の動的 import と初期化（[8. エラー監視](#8-エラー監視sentry) 参照） |
@@ -30,7 +30,7 @@
 | `src/components/TaskForm.tsx` | `TaskForm` | タスク追加フォーム。入力値と詳細項目の折り畳みを内部状態として持ち、追加はコールバック（`onAddTask`）で親へ渡す |
 | `src/components/ListManager.tsx` | `ListManager` | リスト切り替えボタン群とリスト管理（追加・名前変更・削除）。管理パネルの開閉・入力値を内部状態として持ち、名前変更中かどうかを親へ通知する |
 | `src/components/Toolbar.tsx` | `Toolbar` | 残り件数、絞り込み・検索・並び替え・タグ絞り込み、統計表示切替、エクスポート/インポート。表示設定は `useViewSettings` から受け取り、インポート用ファイル入力の ref は内部で管理する |
-| `src/components/StatsPanel.tsx` | `StatsPanel` | 統計パネルと期限リマインダーのバッジ群 |
+| `src/components/StatsPanel.tsx` | `StatsPanel` | 統計パネル（タスク統計サマリーのコピーを含む）と期限リマインダーのバッジ群 |
 | `src/components/TaskList.tsx` | `TaskList` | タスク一覧の各行。編集フォーム・サブタスク欄・ドラッグ中 ID を内部状態として持ち、編集中かどうかを親へ通知する |
 | `src/App.tsx` | `App` コンポーネント | 組み立て専用。全体にまたがる状態（テーマ、ショートカット一覧の開閉）とキーボードショートカットの抑止フラグだけを持ち、`useTasks`・`useViewSettings` と各コンポーネントを組み合わせる |
 

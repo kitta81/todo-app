@@ -92,6 +92,23 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
   };
 }
 
+// タスク統計サマリーをコピー用のテキストにする。統計パネルの表示項目を1行ずつ表し、
+// タグ別件数がある場合だけタグの行を加える
+export function formatTaskStatsSummary(stats: TaskStats): string {
+  const lines = [
+    `合計 ${stats.total} 件（完了 ${stats.done} 件 ・ 未完了 ${stats.active} 件）`,
+    `完了率 ${stats.completionRate}%`,
+    `期限切れ ${stats.overdue} 件 ・ 今日が期限 ${stats.dueToday} 件 ・ 明日が期限 ${stats.dueTomorrow} 件 ・ 今週が期限 ${stats.dueThisWeek} 件`,
+    `未完了の優先度：高 ${stats.byPriority.high} 件 ・ 中 ${stats.byPriority.medium} 件 ・ 低 ${stats.byPriority.low} 件 ・ なし ${stats.noPriority} 件`,
+  ];
+  if (stats.byTag.length > 0) {
+    lines.push(
+      `タグ別（未完了）: ${stats.byTag.map(({ tag, count }) => `#${tag} ${count} 件`).join('、')}`,
+    );
+  }
+  return lines.join('\n');
+}
+
 export function isOverdue(task: Task, today: string): boolean {
   return task.due !== undefined && !task.done && task.due < today;
 }
