@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.12.0...todo-app-v0.13.0) (2026-12-26)
+
+
+### 新機能
+
+* タスク統計サマリーをコピーできるようにする ([#189](https://github.com/kitta81/todo-app/issues/189)) ([6438038](https://github.com/kitta81/todo-app/commit/6438038b7ec1cade4529042a2b3b59884db14924))
+
 ## [0.12.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.11.0...todo-app-v0.12.0) (2026-12-24)
 
 
