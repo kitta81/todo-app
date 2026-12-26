@@ -1,4 +1,6 @@
-import { Badge, Group, Paper, Stack, Text } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { formatTaskStatsSummary } from '../domain/logic';
 import type { TaskStats } from '../domain/types';
 
 interface StatsPanelProps {
@@ -9,7 +11,7 @@ interface StatsPanelProps {
   dueThisWeekCount: number;
 }
 
-// 統計パネルと、期限リマインダーのバッジ群
+// 統計パネル（タスク統計サマリーのコピーを含む）と、期限リマインダーのバッジ群
 export function StatsPanel({
   stats,
   overdueCount,
@@ -17,6 +19,23 @@ export function StatsPanel({
   dueTomorrowCount,
   dueThisWeekCount,
 }: StatsPanelProps) {
+  // コピーの結果メッセージ。3秒で消す。同じ文言の連続クリックでもタイマーを張り直せるよう、
+  // 表示のたびに新しいオブジェクトにする
+  const [copyMessage, setCopyMessage] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (copyMessage === null) return undefined;
+    const timer = window.setTimeout(() => setCopyMessage(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copyMessage]);
+  const handleCopyStatsSummary = async () => {
+    if (stats === undefined) return;
+    try {
+      await navigator.clipboard.writeText(formatTaskStatsSummary(stats));
+      setCopyMessage({ text: 'タスク統計をコピーしました' });
+    } catch {
+      setCopyMessage({ text: 'コピーに失敗しました' });
+    }
+  };
   return (
     <>
       {stats && (
@@ -43,6 +62,16 @@ export function StatsPanel({
                 ))}
               </Group>
             )}
+            <Group gap="xs" align="center">
+              <Button variant="default" size="xs" onClick={() => void handleCopyStatsSummary()}>
+                タスク統計をコピー
+              </Button>
+              {copyMessage !== null && (
+                <Text size="sm" aria-live="polite">
+                  {copyMessage.text}
+                </Text>
+              )}
+            </Group>
           </Stack>
         </Paper>
       )}

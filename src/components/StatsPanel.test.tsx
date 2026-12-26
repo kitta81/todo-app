@@ -47,9 +47,9 @@ function renderPanel() {
 
 describe('StatsPanel のタスク統計サマリーのコピー', () => {
   it('ボタンを押すと統計サマリーがコピーされ、成功メッセージが表示される', async () => {
+    const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     stubClipboard({ writeText });
-    const user = userEvent.setup();
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'タスク統計をコピー' }));
     expect(writeText).toHaveBeenCalledWith(
@@ -65,8 +65,8 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
   });
 
   it('コピーに失敗した場合は失敗メッセージが表示される', async () => {
-    stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
     const user = userEvent.setup();
+    stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'タスク統計をコピー' }));
     expect(await screen.findByText('コピーに失敗しました')).toBeVisible();
