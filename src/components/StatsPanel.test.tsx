@@ -71,4 +71,12 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
     await user.click(screen.getByRole('button', { name: 'タスク統計をコピー' }));
     expect(await screen.findByText('コピーに失敗しました')).toBeVisible();
   });
+
+  it('Clipboard API がない環境では失敗メッセージが表示される', async () => {
+    const user = userEvent.setup();
+    stubClipboard(undefined);
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'タスク統計をコピー' }));
+    expect(await screen.findByText('コピーに失敗しました')).toBeVisible();
+  });
 });

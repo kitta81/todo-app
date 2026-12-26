@@ -30,6 +30,10 @@ export function StatsPanel({
   const handleCopyStatsSummary = async () => {
     if (stats === undefined) return;
     try {
+      // 非セキュアコンテキスト等では Clipboard API 自体が無い。その場合も失敗として扱う
+      if (!navigator.clipboard) {
+        throw new Error('Clipboard API not available');
+      }
       await navigator.clipboard.writeText(formatTaskStatsSummary(stats));
       setCopyMessage({ text: 'タスク統計をコピーしました' });
     } catch {
