@@ -53,14 +53,15 @@ export function endOfWeekString(today: string): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-// 日付文字列に日数を加えた日付文字列を返す
+// 日付文字列に日数を加えた日付文字列を返す。
+// 日付のみの計算なので、タイムゾーン・夏時間の影響を受けないUTCで計算する
 function addDaysString(dateString: string, days: number): string {
   const [y, m, d] = dateString.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  date.setDate(date.getDate() + days);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + days);
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 
 // 統計表示用の集計。優先度とタグは未完了タスクのみを対象にする
