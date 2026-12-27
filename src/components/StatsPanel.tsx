@@ -51,7 +51,7 @@ export function StatsPanel({
             <Text size="sm">完了率 {stats.completionRate}%</Text>
             <Text size="sm">
               期限切れ {stats.overdue} 件 ・ 今日が期限 {stats.dueToday} 件 ・ 明日が期限{' '}
-              {stats.dueTomorrow} 件 ・ 今週が期限 {stats.dueThisWeek} 件
+              {stats.dueTomorrow} 件 ・ 今週が期限 {stats.dueThisWeek} 件 ・ 期限なし {stats.noDue} 件
             </Text>
             <Text size="sm">
               未完了の優先度：高 {stats.byPriority.high} 件 ・ 中 {stats.byPriority.medium} 件 ・ 低{' '}

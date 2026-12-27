@@ -64,6 +64,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
   let dueToday = 0;
   let dueTomorrow = 0;
   let dueThisWeek = 0;
+  let noDue = 0;
   const endOfWeek = endOfWeekString(today);
   const tagCounts = new Map<string, number>();
   for (const t of activeTasks) {
@@ -73,6 +74,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     if (t.due === today) dueToday += 1;
     if (t.due === tomorrow) dueTomorrow += 1;
     if (t.due !== undefined && t.due >= today && t.due <= endOfWeek) dueThisWeek += 1;
+    if (t.due === undefined) noDue += 1;
     for (const tag of t.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   }
   return {
@@ -84,6 +86,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     dueToday,
     dueTomorrow,
     dueThisWeek,
+    noDue,
     byPriority,
     noPriority,
     byTag: [...tagCounts.entries()]
@@ -98,7 +101,7 @@ export function formatTaskStatsSummary(stats: TaskStats): string {
   const lines = [
     `合計 ${stats.total} 件（完了 ${stats.done} 件 ・ 未完了 ${stats.active} 件）`,
     `完了率 ${stats.completionRate}%`,
-    `期限切れ ${stats.overdue} 件 ・ 今日が期限 ${stats.dueToday} 件 ・ 明日が期限 ${stats.dueTomorrow} 件 ・ 今週が期限 ${stats.dueThisWeek} 件`,
+    `期限切れ ${stats.overdue} 件 ・ 今日が期限 ${stats.dueToday} 件 ・ 明日が期限 ${stats.dueTomorrow} 件 ・ 今週が期限 ${stats.dueThisWeek} 件 ・ 期限なし ${stats.noDue} 件`,
     `未完了の優先度：高 ${stats.byPriority.high} 件 ・ 中 ${stats.byPriority.medium} 件 ・ 低 ${stats.byPriority.low} 件 ・ なし ${stats.noPriority} 件`,
   ];
   if (stats.byTag.length > 0) {

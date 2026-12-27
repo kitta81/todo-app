@@ -87,6 +87,8 @@ export interface TaskStats {
   dueToday: number;
   dueTomorrow: number;
   dueThisWeek: number;
+  /** 期限が設定されていない未完了タスクの件数 */
+  noDue: number;
   byPriority: Record<Priority, number>;
   noPriority: number;
   byTag: TagCount[];

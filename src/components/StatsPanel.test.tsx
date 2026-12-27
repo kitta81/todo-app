@@ -14,6 +14,7 @@ const stats: TaskStats = {
   dueToday: 1,
   dueTomorrow: 1,
   dueThisWeek: 2,
+  noDue: 1,
   byPriority: { high: 1, medium: 0, low: 1 },
   noPriority: 1,
   byTag: [
@@ -56,7 +57,7 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
       [
         '合計 4 件（完了 1 件 ・ 未完了 3 件）',
         '完了率 25%',
-        '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件',
+        '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件 ・ 期限なし 1 件',
         '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
         'タグ別（未完了）: #y 2 件、#x 1 件',
       ].join('\n'),
