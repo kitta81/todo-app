@@ -87,6 +87,8 @@ export interface TaskStats {
   dueToday: number;
   dueTomorrow: number;
   dueThisWeek: number;
+  /** 来週（月曜始まりで来週月曜〜来週日曜）が期限の未完了タスクの件数 */
+  dueNextWeek: number;
   /** 期限が設定されていない未完了タスクの件数 */
   noDue: number;
   byPriority: Record<Priority, number>;
