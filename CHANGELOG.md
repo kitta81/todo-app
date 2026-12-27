@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.13.0...todo-app-v0.14.0) (2026-12-27)
+
+
+### 新機能
+
+* 期限なし未完了タスク件数を統計に表示する ([#193](https://github.com/kitta81/todo-app/issues/193)) ([cd70d9e](https://github.com/kitta81/todo-app/commit/cd70d9ee1cb40db25a0ef61374d1da11bc590f53))
+* 来週が期限の未完了タスク件数を統計に表示する ([#195](https://github.com/kitta81/todo-app/issues/195)) ([59573b8](https://github.com/kitta81/todo-app/commit/59573b8b0849f14461cbb554eecaebec086f7f7d))
+
 ## [0.13.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.12.0...todo-app-v0.13.0) (2026-12-26)
 
 
