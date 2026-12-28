@@ -26,6 +26,7 @@ describe('統計集計', () => {
     const s = computeTaskStats([], today, tomorrow);
     expect(s.total).toBe(0);
     expect(s.completionRate).toBe(0);
+    expect(s.overdueRate).toBe(0);
     expect(s.byTag).toEqual([]);
   });
 
@@ -42,6 +43,8 @@ describe('統計集計', () => {
     expect(s.active).toBe(3);
     expect(s.completionRate).toBe(25);
     expect(s.overdue).toBe(1);
+    // 期限切れ率は未完了3件中1件で33%（完了済みは分母に入らない）
+    expect(s.overdueRate).toBe(33);
     expect(s.dueToday).toBe(1);
     expect(s.dueTomorrow).toBe(1);
     // 2026-12-03（木）〜12-06（日）が今週。今日・明日期限の2件が入る
@@ -122,6 +125,7 @@ describe('タスク統計サマリーのコピー用テキスト', () => {
       [
         '合計 4 件（完了 1 件 ・ 未完了 3 件）',
         '完了率 25%',
+        '期限切れ率（未完了中） 33%',
         '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件 ・ 来週が期限 0 件 ・ 期限なし 0 件',
         '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
         'タグ別（未完了）: #y 2 件、#x 1 件',
@@ -135,6 +139,7 @@ describe('タスク統計サマリーのコピー用テキスト', () => {
       [
         '合計 0 件（完了 0 件 ・ 未完了 0 件）',
         '完了率 0%',
+        '期限切れ率（未完了中） 0%',
         '期限切れ 0 件 ・ 今日が期限 0 件 ・ 明日が期限 0 件 ・ 今週が期限 0 件 ・ 来週が期限 0 件 ・ 期限なし 0 件',
         '未完了の優先度：高 0 件 ・ 中 0 件 ・ 低 0 件 ・ なし 0 件',
       ].join('\n'),

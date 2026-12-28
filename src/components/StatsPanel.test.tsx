@@ -11,6 +11,7 @@ const stats: TaskStats = {
   active: 3,
   completionRate: 25,
   overdue: 1,
+  overdueRate: 33,
   dueToday: 1,
   dueTomorrow: 1,
   dueThisWeek: 2,
@@ -58,6 +59,7 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
       [
         '合計 4 件（完了 1 件 ・ 未完了 3 件）',
         '完了率 25%',
+        '期限切れ率（未完了中） 33%',
         '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件 ・ 来週が期限 3 件 ・ 期限なし 1 件',
         '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
         'タグ別（未完了）: #y 2 件、#x 1 件',
@@ -80,5 +82,12 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'タスク統計をコピー' }));
     expect(await screen.findByText('コピーに失敗しました')).toBeVisible();
+  });
+});
+
+describe('StatsPanel の期限切れ率', () => {
+  it('未完了中での期限切れ率を表示する', () => {
+    renderPanel();
+    expect(screen.getByText('期限切れ率（未完了中） 33%')).toBeVisible();
   });
 });
