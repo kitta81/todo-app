@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.14.0...todo-app-v0.15.0) (2026-12-28)
+
+
+### 新機能
+
+* 期限切れ未完了タスクの割合を表示する ([#199](https://github.com/kitta81/todo-app/issues/199)) ([87b3512](https://github.com/kitta81/todo-app/commit/87b35126b4ee8c0c05ff4d3c8a9fc26fd4bbee0c))
+
 ## [0.14.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.13.0...todo-app-v0.14.0) (2026-12-27)
 
 
