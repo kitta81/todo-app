@@ -98,6 +98,8 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     active: activeTasks.length,
     completionRate: total === 0 ? 0 : Math.round((done / total) * 100),
     overdue,
+    // 期限切れ率は未完了全体を分母にする（期限切れは未完了の部分集合のため）
+    overdueRate: activeTasks.length === 0 ? 0 : Math.round((overdue / activeTasks.length) * 100),
     dueToday,
     dueTomorrow,
     dueThisWeek,
@@ -117,6 +119,7 @@ export function formatTaskStatsSummary(stats: TaskStats): string {
   const lines = [
     `合計 ${stats.total} 件（完了 ${stats.done} 件 ・ 未完了 ${stats.active} 件）`,
     `完了率 ${stats.completionRate}%`,
+    `期限切れ率（未完了中） ${stats.overdueRate}%`,
     `期限切れ ${stats.overdue} 件 ・ 今日が期限 ${stats.dueToday} 件 ・ 明日が期限 ${stats.dueTomorrow} 件 ・ 今週が期限 ${stats.dueThisWeek} 件 ・ 来週が期限 ${stats.dueNextWeek} 件 ・ 期限なし ${stats.noDue} 件`,
     `未完了の優先度：高 ${stats.byPriority.high} 件 ・ 中 ${stats.byPriority.medium} 件 ・ 低 ${stats.byPriority.low} 件 ・ なし ${stats.noPriority} 件`,
   ];
