@@ -86,6 +86,8 @@ export interface TaskStats {
   overdue: number;
   /** 期限切れ率（%）。期限切れ未完了 ÷ 未完了全体を四捨五入した整数。未完了0件なら0 */
   overdueRate: number;
+  /** 期限設定済み割合（%）。期限が設定された未完了 ÷ 未完了全体を四捨五入した整数。未完了0件なら0 */
+  dueSetRate: number;
   dueToday: number;
   dueTomorrow: number;
   dueThisWeek: number;
@@ -95,5 +97,7 @@ export interface TaskStats {
   noDue: number;
   byPriority: Record<Priority, number>;
   noPriority: number;
+  /** 未完了タスクに付いているタグの種類数（重複を除く） */
+  tagKindCount: number;
   byTag: TagCount[];
 }
