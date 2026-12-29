@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.15.0...todo-app-v0.16.0) (2026-12-29)
+
+
+### 新機能
+
+* 統計に期限設定済み割合とタグの種類数を表示 ([#203](https://github.com/kitta81/todo-app/issues/203)) ([01bb678](https://github.com/kitta81/todo-app/commit/01bb6789722e6419b4c81c792f2c2af0d705bf3c))
+
 ## [0.15.0](https://github.com/kitta81/todo-app/compare/todo-app-v0.14.0...todo-app-v0.15.0) (2026-12-28)
 
 
