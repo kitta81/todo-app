@@ -27,6 +27,8 @@ describe('統計集計', () => {
     expect(s.total).toBe(0);
     expect(s.completionRate).toBe(0);
     expect(s.overdueRate).toBe(0);
+    expect(s.dueSetRate).toBe(0);
+    expect(s.tagKindCount).toBe(0);
     expect(s.byTag).toEqual([]);
   });
 
@@ -51,6 +53,9 @@ describe('統計集計', () => {
     expect(s.dueThisWeek).toBe(2);
     expect(s.byPriority).toEqual({ high: 1, medium: 0, low: 1 });
     expect(s.noPriority).toBe(1);
+    // 未完了3件すべてに期限があり、タグは x・y・w の3種類（完了タスクの x は数えない）
+    expect(s.dueSetRate).toBe(100);
+    expect(s.tagKindCount).toBe(3);
     expect(s.byTag).toEqual([
       { tag: 'y', count: 2 },
       { tag: 'w', count: 1 },
@@ -109,6 +114,37 @@ describe('来週が期限の未完了タスクの集計', () => {
   });
 });
 
+describe('期限設定済み割合とタグの種類数の集計', () => {
+  it('期限設定済み割合は未完了全体を分母に四捨五入し、完了タスクは数えない', () => {
+    const s = computeTaskStats(
+      [
+        { id: '1', text: 'a', done: false, due: '2026-12-03' },
+        { id: '2', text: 'b', done: false, due: '2026-12-04' },
+        { id: '3', text: 'c', done: false },
+        { id: '4', text: 'd', done: true },
+      ],
+      '2026-12-03',
+      '2026-12-04',
+    );
+    // 未完了3件中2件に期限があるので67%
+    expect(s.dueSetRate).toBe(67);
+  });
+
+  it('タグの種類数は未完了タスクの重複しないタグだけを数える', () => {
+    const s = computeTaskStats(
+      [
+        { id: '1', text: 'a', done: false, tags: ['x', 'y'] },
+        { id: '2', text: 'b', done: false, tags: ['y', 'z'] },
+        { id: '3', text: 'c', done: true, tags: ['w'] },
+        { id: '4', text: 'd', done: false },
+      ],
+      '2026-12-03',
+      '2026-12-04',
+    );
+    expect(s.tagKindCount).toBe(3);
+  });
+});
+
 describe('タスク統計サマリーのコピー用テキスト', () => {
   it('統計の表示項目を1行ずつ改行区切りで表し、タグ別件数があればタグの行を加える', () => {
     const stats = computeTaskStats(
@@ -126,8 +162,10 @@ describe('タスク統計サマリーのコピー用テキスト', () => {
         '合計 4 件（完了 1 件 ・ 未完了 3 件）',
         '完了率 25%',
         '期限切れ率（未完了中） 33%',
+        '期限設定済み割合（未完了中） 100%',
         '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件 ・ 来週が期限 0 件 ・ 期限なし 0 件',
         '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
+        'タグの種類（未完了） 2 種類',
         'タグ別（未完了）: #y 2 件、#x 1 件',
       ].join('\n'),
     );
@@ -140,8 +178,10 @@ describe('タスク統計サマリーのコピー用テキスト', () => {
         '合計 0 件（完了 0 件 ・ 未完了 0 件）',
         '完了率 0%',
         '期限切れ率（未完了中） 0%',
+        '期限設定済み割合（未完了中） 0%',
         '期限切れ 0 件 ・ 今日が期限 0 件 ・ 明日が期限 0 件 ・ 今週が期限 0 件 ・ 来週が期限 0 件 ・ 期限なし 0 件',
         '未完了の優先度：高 0 件 ・ 中 0 件 ・ 低 0 件 ・ なし 0 件',
+        'タグの種類（未完了） 0 種類',
       ].join('\n'),
     );
   });

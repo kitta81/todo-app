@@ -12,6 +12,7 @@ const stats: TaskStats = {
   completionRate: 25,
   overdue: 1,
   overdueRate: 33,
+  dueSetRate: 67,
   dueToday: 1,
   dueTomorrow: 1,
   dueThisWeek: 2,
@@ -19,6 +20,7 @@ const stats: TaskStats = {
   noDue: 1,
   byPriority: { high: 1, medium: 0, low: 1 },
   noPriority: 1,
+  tagKindCount: 2,
   byTag: [
     { tag: 'y', count: 2 },
     { tag: 'x', count: 1 },
@@ -60,8 +62,10 @@ describe('StatsPanel のタスク統計サマリーのコピー', () => {
         '合計 4 件（完了 1 件 ・ 未完了 3 件）',
         '完了率 25%',
         '期限切れ率（未完了中） 33%',
+        '期限設定済み割合（未完了中） 67%',
         '期限切れ 1 件 ・ 今日が期限 1 件 ・ 明日が期限 1 件 ・ 今週が期限 2 件 ・ 来週が期限 3 件 ・ 期限なし 1 件',
         '未完了の優先度：高 1 件 ・ 中 0 件 ・ 低 1 件 ・ なし 1 件',
+        'タグの種類（未完了） 2 種類',
         'タグ別（未完了）: #y 2 件、#x 1 件',
       ].join('\n'),
     );
@@ -89,5 +93,17 @@ describe('StatsPanel の期限切れ率', () => {
   it('未完了中での期限切れ率を表示する', () => {
     renderPanel();
     expect(screen.getByText('期限切れ率（未完了中） 33%')).toBeVisible();
+  });
+});
+
+describe('StatsPanel の期限設定済み割合とタグの種類数', () => {
+  it('未完了中での期限設定済み割合を表示する', () => {
+    renderPanel();
+    expect(screen.getByText('期限設定済み割合（未完了中） 67%')).toBeVisible();
+  });
+
+  it('未完了タスクのタグの種類数を表示する', () => {
+    renderPanel();
+    expect(screen.getByText('タグの種類（未完了） 2 種類')).toBeVisible();
   });
 });
