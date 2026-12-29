@@ -100,6 +100,11 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     overdue,
     // 期限切れ率は未完了全体を分母にする（期限切れは未完了の部分集合のため）
     overdueRate: activeTasks.length === 0 ? 0 : Math.round((overdue / activeTasks.length) * 100),
+    // 期限設定済み割合も未完了全体を分母にする（期限なしの補集合）
+    dueSetRate:
+      activeTasks.length === 0
+        ? 0
+        : Math.round(((activeTasks.length - noDue) / activeTasks.length) * 100),
     dueToday,
     dueTomorrow,
     dueThisWeek,
@@ -107,6 +112,7 @@ export function computeTaskStats(tasks: Task[], today: string, tomorrow: string)
     noDue,
     byPriority,
     noPriority,
+    tagKindCount: tagCounts.size,
     byTag: [...tagCounts.entries()]
       .map(([tag, count]): TagCount => ({ tag, count }))
       .sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1)),
@@ -120,8 +126,10 @@ export function formatTaskStatsSummary(stats: TaskStats): string {
     `合計 ${stats.total} 件（完了 ${stats.done} 件 ・ 未完了 ${stats.active} 件）`,
     `完了率 ${stats.completionRate}%`,
     `期限切れ率（未完了中） ${stats.overdueRate}%`,
+    `期限設定済み割合（未完了中） ${stats.dueSetRate}%`,
     `期限切れ ${stats.overdue} 件 ・ 今日が期限 ${stats.dueToday} 件 ・ 明日が期限 ${stats.dueTomorrow} 件 ・ 今週が期限 ${stats.dueThisWeek} 件 ・ 来週が期限 ${stats.dueNextWeek} 件 ・ 期限なし ${stats.noDue} 件`,
     `未完了の優先度：高 ${stats.byPriority.high} 件 ・ 中 ${stats.byPriority.medium} 件 ・ 低 ${stats.byPriority.low} 件 ・ なし ${stats.noPriority} 件`,
+    `タグの種類（未完了） ${stats.tagKindCount} 種類`,
   ];
   if (stats.byTag.length > 0) {
     lines.push(
